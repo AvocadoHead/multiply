@@ -1,19 +1,21 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {playBeat} from '../src/useChime.js'
+import {createPlayer, playBeat, playFeedback} from '../src/useChime.js'
 
 // Trace scheduling and envelopes without opening a real audio device.
-function render(mode, second) {
+function mockAudio() {
   function parameter() {
     return {
       points: [],
       setValueAtTime(value, time) { this.points.push([value, time]) },
+      setTargetAtTime(value, time) { this.points.push([value, time]) },
       linearRampToValueAtTime(value, time) { this.points.push([value, time]) },
       exponentialRampToValueAtTime(value, time) { this.points.push([value, time]) },
     }
   }
   const voices = []
-  const audio = {
+  const audio = Object.assign(new EventTarget(), {
+    state: 'running',
     currentTime: 3,
     createGain() {
       return {
@@ -32,7 +34,12 @@ function render(mode, second) {
       voices.push(voice)
       return voice
     }
-  }
+  })
+  return {audio, voices}
+}
+
+function render(mode, second) {
+  const {audio, voices} = mockAudio()
   const stop = playBeat(audio, mode, second)
   return {audio, voices, stop}
 }
@@ -71,4 +78,76 @@ test('muting a bell fades all partials together and releases the nodes', () => {
     assert.ok(voice.disconnected && voice.output.disconnected)
   }
   assert.ok(output.disconnected)
+})
+
+test('spoken practice keeps the same gentle pitch with a shorter, softer tail', () => {
+  const normal = mockAudio(), quiet = mockAudio()
+  playFeedback(normal.audio, false, false)
+  playFeedback(quiet.audio, false, true)
+  const peak = voice => voice.output.gain.points[1][0]
+  assert.equal(normal.voices.length, 2)
+  assert.equal(quiet.voices.length, 2)
+  quiet.voices.forEach((voice, i) => {
+    const full = normal.voices[i]
+    assert.deepEqual(voice.frequency.points, full.frequency.points)
+    assert.ok(peak(voice) <= peak(full) / 2 && peak(voice) > 0)
+    assert.ok(voice.endTime < full.endTime && full.endTime < normal.audio.currentTime + 0.35)
+  })
+})
+
+test('completion schedules four resolving notes on one audio timeline', () => {
+  const {audio, voices} = mockAudio()
+  playFeedback(audio, true, true)
+  const roots = voices.filter((_, i) => i % 2 === 0)
+  assert.deepEqual(roots.map(v => v.frequency.points[0][0]), [392, 523.25, 659.26, 523.25])
+  assert.deepEqual(roots.map(v => v.startTime), [3, 3.21, 3.43, 3.73])
+  for (const v of voices) {
+    assert.deepEqual(v.output.gain.points[0], [0, v.startTime])
+    assert.deepEqual(v.output.gain.points.at(-1), [0, v.endTime])
+    assert.ok(v.endTime < audio.currentTime + 1.6)
+  }
+})
+
+test('timer and confirmation share volume and can be muted independently', () => {
+  const {audio, voices} = mockAudio()
+  const player = createPlayer(audio)
+  const confirm = () => player.play('feedback', out => playFeedback(audio, true, false, out))
+  player.setVolume(0.45)
+  player.play('beat', out => playBeat(audio, 'tick', 1, out))
+  const beat = voices[0].output.output
+  player.stop('feedback')
+  assert.deepEqual(beat.gain.points, [])
+  player.stop('beat')
+  assert.equal(beat.gain.points.at(-1)[0], 0)
+  confirm()
+  const melody = voices[1].output.output
+  player.stop('beat')
+  assert.deepEqual(melody.gain.points, [])
+  assert.equal(melody.output, beat.output)
+  player.setVolume(0.2)
+  player.setVolume(0)
+  assert.deepEqual(melody.output.gain.points, [[0.45,3], [0.2,3], [0,3]])
+  assert.equal(melody.gain.points.at(-1)[0], 0)
+  confirm()
+  assert.equal(voices.length, 9)
+  assert.equal(render('off', 1).voices.length, 0)
+})
+
+test('a pending unlock cannot replay a canceled cue or stack previews', () => {
+  const {audio, voices} = mockAudio()
+  audio.state = 'suspended'
+  const player = createPlayer(audio)
+  const preview = () => player.play('feedback', out => playFeedback(audio, false, false, out))
+  player.setVolume(0.45)
+  preview()
+  player.stop()
+  audio.state = 'running'
+  audio.dispatchEvent(new Event('statechange'))
+  assert.equal(voices.length, 0)
+  audio.state = 'suspended'
+  preview()
+  preview()
+  audio.state = 'running'
+  audio.dispatchEvent(new Event('statechange'))
+  assert.equal(voices.length, 2)
 })

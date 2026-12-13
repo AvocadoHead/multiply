@@ -158,6 +158,19 @@ async function checkVoice(browser, url, mobile) {
     await listening(false)
     assert.equal((await starts()).length,4)
     assert.ok((await streams()).every(([,state])=>state==='ended'))
+    // Entering study releases both recognition and the optional USB track.
+    // Returning to the game must require a new explicit microphone action.
+    await press(mic)
+    await page.waitForFunction(() => window.mockMic.starts.length === 5)
+    await press('[data-action=study]')
+    assert.equal(await page.evaluate(() => window.mockMic.current.aborted), true)
+    assert.ok((await streams()).every(([,state]) => state === 'ended'))
+    await press('[data-action=study]')
+    await listening(false)
+    await page.clock.fastForward(30000)
+    await page.clock.runFor(1500)
+    assert.equal((await starts()).length, 5)
+    assert.ok((await streams()).every(([,state]) => state === 'ended'))
     assert.deepEqual(errors, [])
     console.log('Passed simulated microphone and hands-free recognition on ' + (mobile ? 'Android' : 'desktop'))
   } finally {
@@ -262,6 +275,10 @@ async function checkRapidSpeech(browser,url) {
     await page.evaluate(()=>window.mockMic.current.onerror({error:'language-not-supported'}))
     await page.clock.runFor(700)
     assert.equal(await currentLanguage(),'es-ES')
+    await page.evaluate(()=>window.mockMic.current.onstart())
+    await page.clock.fastForward(30000)
+    await page.clock.runFor(500)
+    assert.equal(await starts(),2,'Silence alone must not reopen a healthy microphone')
     await page.evaluate(()=>{
       const mic=window.mockMic.current
       mic.onresult({resultIndex:0,results:[Object.assign([{transcript:'uno'}],{isFinal:false})]})
@@ -278,22 +295,68 @@ async function checkRapidSpeech(browser,url) {
     await page.locator('.equation[data-a="3"][data-b="1"]').waitFor()
     assert.equal(await page.locator('.progress').getAttribute('data-count'),'2')
     assert.equal(await starts(),2)
-    // Recovery if the recognizer stalls without any end/error callback.
-    await page.clock.fastForward(15000)
+    await page.clock.fastForward(30000)
     await page.clock.runFor(500)
-    assert.equal(await starts(),3)
-    await page.evaluate(()=>window.mockMic.current.final('tres'))
+    assert.equal(await starts(),2,'A completed final must disarm the interim watchdog')
+
+    // Capture can end before the last result, with no matching session end.
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.onaudioend()
+      mic.final('tres')
+    })
     await page.locator('.progress[data-count="3"]').waitFor({state:'attached'})
+    await page.clock.runFor(2500)
+    assert.equal(await starts(),3)
+
+    // Speech started but no transcript or end arrived, even after stop().
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.stalled=true
+      mic.onspeechstart()
+    })
+    await page.clock.fastForward(7000)
+    await page.clock.runFor(3000)
+    assert.equal(await starts(),4)
+
+    // A provisional number must never score if the recognizer hangs.
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.onresult({resultIndex:0,results:[Object.assign([{transcript:'cuatro'}],{isFinal:false})]})
+    })
+    await page.locator('input[placeholder="4"]').waitFor()
+    await page.clock.runFor(3000)
+    assert.equal(await starts(),5)
+    assert.equal(await page.locator('.progress').getAttribute('data-count'),'3')
+    await page.evaluate(()=>window.mockMic.current.onerror({error:'no-speech'}))
+    await page.clock.runFor(1000)
+    assert.equal(await starts(),6)
+    await page.evaluate(()=>window.mockMic.current.final('cuatro'))
+    await page.locator('.progress[data-count="4"]').waitFor({state:'attached'})
     await page.evaluate(()=>window.mockMic.current.onerror({error:'network'}))
     await page.clock.runFor(1000)
-    assert.equal(await starts(),4)
+    assert.equal(await starts(),7)
+
+    // A replacement that never announces startup is distinct from healthy silence.
+    await page.clock.fastForward(15000)
+    await page.clock.runFor(1000)
+    assert.equal(await starts(),8)
     await page.evaluate(()=>window.mockMic.current.onerror({error:'service-not-allowed'}))
     await page.locator('dialog[open] [role=alert]').waitFor()
     assert.equal(await mic.getAttribute('aria-pressed'),'false')
     await page.clock.fastForward(20000)
-    assert.equal(await starts(),4)
+    assert.equal(await starts(),8)
+    await page.locator('dialog header button').tap()
+    await mic.tap()
+    await page.waitForFunction(()=>window.mockMic.starts.length===9)
+    for(const delay of [400,750,1450,3000]) {
+      await page.evaluate(()=>window.mockMic.current.onend())
+      await page.clock.runFor(delay)
+    }
+    assert.equal(await starts(),12,'Four rapid empty endings must stop the retry loop')
+    assert.equal(await mic.getAttribute('aria-pressed'),'false')
     assert.deepEqual(errors,[])
-    console.log('Passed regional Spanish fallback, interim preview, rapid finals, stall recovery and service denial')
+    console.log('Passed Spanish fallback, silent listening, rapid finals, stall recovery and bounded retries')
   } finally {await page.close()}
 }
 

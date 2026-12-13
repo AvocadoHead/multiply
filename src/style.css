@@ -81,7 +81,7 @@ nav {gap:3px;flex-shrink:0}
 .play {
   --keys:0px;
   --entry:clamp(80px,12svh,118px);
-  --air:clamp(14px,3.3svh,44px);
+  --air:clamp(14px,3.6svh,44px);
   --board:max(234px,min(92vw,100svh - var(--head) - var(--entry) - var(--keys) - 2 * var(--air),885px));
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   min-height:calc(100svh - var(--head));padding:var(--air) 0;
@@ -366,3 +366,44 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
 }
 .equation input::placeholder {color:var(--quiet);opacity:.76}
 .feedback .reconnecting {color:var(--muted)}
+
+/* Keep the practice board clear of sliders and numeric readouts. */
+input[type=range] {appearance:none;accent-color:var(--signal);height:40px;min-width:0;cursor:pointer;flex:1;margin:0}
+input[type=range]::-webkit-slider-runnable-track {height:2px;background:var(--axis)}
+input[type=range]::-moz-range-track {height:2px;background:var(--axis)}
+input[type=range]::-webkit-slider-thumb {appearance:none;background:var(--signal);width:14px;height:14px;border-radius:50%;margin-top:-6px}
+input[type=range]::-moz-range-thumb {border:0;background:var(--signal);width:14px;height:14px;border-radius:50%}
+.clock-panel .level,.answer-sounds {display:flex;align-items:center;gap:10px}
+.clock-panel .level {direction:ltr;border-bottom:1px solid var(--hair);padding:0 12px 6px 0}
+.level .tool {min-width:44px}
+.answer-sounds {font-size:15px;line-height:1.25;text-align:start;cursor:pointer;min-height:44px;padding:9px 12px 3px}
+.answer-sounds input {accent-color:var(--signal);width:18px;height:18px;margin:0;cursor:pointer;flex:none}
+.tool[data-action=study] {padding-inline:10px;font-size:15px}
+.tool:disabled {opacity:.45}
+.study-mode .tool[data-action=study] {color:var(--signal)}
+.study-mode .play {--keys:0px;--entry:clamp(96px,14svh,135px)}
+.study-tools {
+  max-width:min(94vw,540px);min-height:var(--entry);display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:5px;padding-top:14px;font-size:14px;color:var(--quiet);text-align:center
+}
+.zoom-tools {display:flex;align-items:center;max-width:100%;width:min(85vw,320px)}
+.zoom-tools .tool {min-width:44px}
+.zoom-tools [data-action=fit] {margin-left:8px}
+.study-tools p {min-height:30px;display:flex;align-items:center;justify-content:center}
+.study-tools .studied-pair {color:var(--ink);font-size:21px;gap:.3em;word-spacing:.1em}
+.studied-pair strong {color:var(--signal);font-weight:500}
+@media(max-width:800px), (pointer:coarse) {
+  .tool[data-action=study] {padding-inline:0}
+  .study-mode .tool[data-action=study] {padding-inline:6px}
+  .study-mode .tool[data-action=study] span {
+    display:block;white-space:normal;max-width:31vw;font-size:13px;line-height:1.14;overflow-wrap:anywhere
+  }
+}
+@media(max-width:550px) {
+  nav .tool,nav .tool[data-action=language] {min-width:clamp(30px,9.55vw,44px)}
+  .study-tools {font-size:13px;padding-inline:8px}
+}
+@media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
+  .study-tools {grid-area:1/2/3/3;max-width:100%;min-width:0;padding:0 8px}
+  .zoom-tools {width:100%}
+}

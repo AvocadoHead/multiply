@@ -1,9 +1,11 @@
-import React, {useState, useEffect, useLayoutEffect, useRef, useMemo} from 'react'
+import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback} from 'react'
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Globe2, Aperture, RotateCcw, CircleHelp, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
+import {BookOpen, Play, Minus, Plus, Scan} from 'lucide-react'
 import Clock, {Seconds} from './Clock.jsx'
 import practice from './locales/practice.js'
+import studyText from './locales/study.js'
 import Board from './Board.jsx'
 import Dialog from './Dialogs.jsx'
 import {useChime} from "./useChime.js"
@@ -25,7 +27,7 @@ function deviceLanguage() {
   return detect(navigator.languages || [navigator.language], device.locale, device.timeZone)
 }
 
-// Persist only the active play time. Dialogs, background tabs and the ink transition pause it.
+// Persist only active practice time, excluding study, dialogs and ink transitions.
 function useClock(game, running) {
   const read = useRef(()=>game.elapsed)
   const previous = useRef(null)
@@ -65,6 +67,28 @@ function useClock(game, running) {
 
 function Tool({action,label,children,...props}) {
   return <button className="tool" data-action={action} aria-label={label} title={label} {...props}>{children}</button>
+}
+
+function StudyTools({labels,zoom,setZoom,format,math,cell}) {
+  return <section className="study-tools" aria-label={labels[0]} dir="auto">
+    <div dir="ltr" className="zoom-tools">
+      <Tool action="zoom-out" disabled={zoom<=1} label={labels[3]} onClick={()=>setZoom(Math.max(1,zoom-.25))}><Minus/></Tool>
+      <input type="range" min="1" max="3" step=".01" value={zoom} aria-label={labels[2]}
+        aria-valuetext={format(Math.round(zoom*100))+'%'} onChange={event=>setZoom(event.target.valueAsNumber)}/>
+      <Tool action="zoom-in" disabled={zoom>=3} label={labels[2]} onClick={()=>setZoom(Math.min(3,zoom+.25))}><Plus/></Tool>
+      <Tool action="fit" disabled={zoom===1} label={labels[4]} onClick={()=>setZoom(1)}><Scan/></Tool>
+    </div>
+    {zoom>1 && cell ?
+      <p dir="ltr" className="studied-pair">{format(cell.row)} × {format(cell.col)} = <strong>{format(cell.row*cell.col)}</strong></p>
+      : !math && <p>{labels[7]}</p>}
+  </section>
+}
+
+const defaultVolume=.45
+function savedVolume(key,allowMute=false) {
+  const raw=storage.get(key)
+  const value=Number(raw)
+  return raw && value<=1 && (value>0 || (allowMute && value===0)) ? value : defaultVolume
 }
 
 function Keypad({format, t, press, locked, empty}) {
@@ -115,6 +139,15 @@ function App() {
     return saved==='bell' ? 'bell' : ['false','off'].includes(saved) ? 'off' : 'tick'
   })
   const [clockOpen,setClockOpen]=useState(false)
+  const [volume,setVolume]=useState(()=>savedVolume('volume',true))
+  const [answers,setAnswers]=useState(()=>{
+    const saved=storage.get('answers')
+    return saved===null ? sound!=='off' : saved==='true'
+  })
+  const [study,setStudy]=useState(false)
+  const [zoom,setZoom]=useState(1)
+  const [cell,setCell]=useState(null)
+  const inspect=useCallback((row,col)=>setCell({row,col}),[])
   const [celebrate,setCelebrate]=useState(false)
   const [micError,setMicError]=useState(null)
   const [keypad,setKeypad] = useState(false)
@@ -129,10 +162,11 @@ function App() {
   const count=game.times.length, success=feedback==='right', wrong=feedback==='wrong'
   const complete=count===pairCount && !success
   const pair=game.deck[count - Number(success)]
-  const [elapsed,readTime]=useClock(game,!complete && !success && !dialog)
+  const [elapsed,readTime]=useClock(game,!study && !complete && !success && !dialog)
   const accumulated=total(game.times)
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
+  const labels=studyText[language] || studyText.en
   const voice = useVoice(language,raw=>flushSync(()=>submit(raw,true)),reason=>{
     if(reason==='speech') {
       if(!success && !complete) setFeedback('speech')
@@ -142,7 +176,8 @@ function App() {
     }
   })
   const handsFree=voice.listening && voice.settings?.continuous
-  const preview = useChime(sound,!voice.listening && !dialog && !success && !complete,accumulated+elapsed)
+  const {preview,confirm:playAnswer,previewConfirm}=useChime(sound,
+    !study && !voice.listening && !dialog && !success && !complete,accumulated+elapsed,volume,answers)
   const [lightLabel,soundLabel,keyLabel]=toolNames[language] || toolNames.en
   const light = theme==="light"
   const input=useRef(null)
@@ -182,10 +217,11 @@ function App() {
   },[celebrate])
 
   function submit(raw,spoken=false) {
-    if (success || complete || !raw.trim()) return
+    if (study || success || complete || !raw.trim()) return
     const value=parseAnswer(raw,language)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
+    if(next!==game) playAnswer(next.times.length===pairCount)
     // In hands-free play the next question is ready immediately, while the
     // last pair is still growing. A late result cannot land in a locked input.
     if(next!==game && spoken && handsFree && next.times.length<pairCount) {
@@ -205,7 +241,7 @@ function App() {
     else if(words) requestAnimationFrame(()=>input.current?.select())
   }
   function press(key) {
-    if (dialog || success || complete) return
+    if (study || dialog || success || complete) return
     voice.stop()
     if (key==='enter') submit(answer)
     else {
@@ -215,8 +251,13 @@ function App() {
   }
   useEffect(()=>{
     function handle(event) {
-      if(dialog || clockOpen || success || complete || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      if(dialog || clockOpen || success || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       const key=event.key
+      if(study) {
+        if(key==='Escape') zoom>1 ? setZoom(1) : toggleStudy()
+        return
+      }
+      if(complete) return
       if(key==='Escape') {voice.stop();setWords(false);setAnswer('');setFeedback('');return}
       if(key==='Enter' && event.target.closest?.('button,summary')) return
       if(words && event.target===input.current && key!=='Enter') return
@@ -266,10 +307,35 @@ function App() {
     storage.set('theme',next)
     setTheme(next)
   }
+  function toggleStudy() {
+    voice.stop()
+    setBloom(null)
+    setCelebrate(false)
+    setClockOpen(false)
+    if(feedback==='speech') setFeedback('')
+    setZoom(1)
+    setStudy(!study)
+  }
   function changeSound(event,mode) {
     if(!voice.listening) preview(event,mode)
+    storage.set('answers',String(answers))
     storage.set('sound',mode)
     setSound(mode)
+  }
+  function changeVolume(level) {
+    if(level>0) storage.set('lastVolume',String(level))
+    storage.set('volume',String(level))
+    setVolume(level)
+  }
+  function mute(event) {
+    const level=volume ? 0 : savedVolume('lastVolume')
+    changeVolume(level)
+    if(!voice.listening && answers) previewConfirm(event,level)
+  }
+  function toggleAnswers(event) {
+    if(!answers && !voice.listening) previewConfirm(event)
+    storage.set('answers',String(!answers))
+    setAnswers(!answers)
   }
   function open(kind) {
     voice.stop()
@@ -303,34 +369,44 @@ function App() {
     if(!words) input.current?.focus()
   }
 
+  const heading=math ? '1 × 2' : study ? labels[0] : t.title
   return <>
-    <main className={words && !complete ? 'word-mode' : keypad && !complete ? 'show-keys':''}>
+    <main className={study ? 'study-mode' : words && !complete ? 'word-mode' : keypad && !complete ? 'show-keys':''}>
       <header className="masthead">
         <div className="identity">
-          <h1 className={t.title.length>14?'long':''}>{math?'1 × 2':t.title}</h1>
-          <div className="progress" data-count={count} role="progressbar" aria-label={t.pairs}
+          <h1 className={heading.length>14?'long':''}>{heading}</h1>
+          {!study && <div className="progress" data-count={count} role="progressbar" aria-label={t.pairs}
             aria-valuemax={pairCount} aria-valuemin={0} aria-valuenow={count}>
             <bdi dir="ltr"><span>{format(count)}</span> / {format(pairCount)}</bdi>
-          </div>
+          </div>}
         </div>
         <nav>
-          <Tool action="tilt" label={tilted?t.flat:t.tilt} aria-pressed={tilted} onClick={flipTilt}><Aperture/></Tool>
+          <Tool action="study" label={labels[study?1:0]} onClick={toggleStudy} disabled={success}>
+            {study ? <Play/> : <BookOpen/>}
+            {!math && <span>{labels[study?1:0]}</span>}
+          </Tool>
+          <Tool action="tilt" label={tilted?t.flat:t.tilt} aria-pressed={tilted && zoom===1} disabled={zoom>1} onClick={flipTilt}><Aperture/></Tool>
           <Tool action="theme" label={lightLabel} aria-pressed={light} onClick={flipTheme}>{light?<Moon/>:<Sun/>}</Tool>
-          <Clock ms={accumulated+elapsed} {...{language,copy,soundLabel,t}}
+          {!study && <Clock ms={accumulated+elapsed} {...{language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
+            hearLevel={event=>{if(!voice.listening && answers) previewConfirm(event)}}
             mode={sound} change={changeSound} open={clockOpen} setOpen={setClockOpen}
-            restart={()=>open('restart')}/>
+            restart={()=>open('restart')}/>}
           <div className="divider"/>
           <Tool action="language" label={t.language} onClick={()=>open('language')}>
             <Globe2/><span>{displayName(language)}</span>
           </Tool>
-          <Tool action="restart" label={t.restart} onClick={()=>open('restart')}><RotateCcw/></Tool>
-          <Tool action="help" label={t.help} onClick={()=>open('help')}><CircleHelp/></Tool>
+          {!study && <>
+            <Tool action="restart" label={t.restart} onClick={()=>open('restart')}><RotateCcw/></Tool>
+            <Tool action="help" label={t.help} onClick={()=>open('help')}><CircleHelp/></Tool>
+          </>}
         </nav>
-        <div className="hairline" style={{width:(100*count/pairCount)+'%'}}/>
+        {!study && <div className="hairline" style={{width:(100*count/pairCount)+'%'}}/>}
       </header>
       <div className="play" data-rapid={handsFree || undefined}>
-        <Board {...{game,pair,format,tilted,celebrate}} fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
-        {complete ? <Summary {...{game,format,t,math,language,restart}}/> : <>
+        <Board {...{game,pair,format,tilted,celebrate,study,zoom}} onZoom={setZoom} onInspect={inspect}
+          fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
+        {study ? <StudyTools {...{labels,zoom,setZoom,format,math,cell}}/> :
+        complete ? <Summary {...{game,format,t,math,language,restart}}/> : <>
           <div className={'entry '+feedback}>
             <div className="input-tools">
               <Tool action="keyboard" label={keyLabel} aria-pressed={keypad} onClick={()=>setKeypad(!keypad)}><Keyboard/></Tool>

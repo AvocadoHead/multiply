@@ -30,7 +30,7 @@ function retire(job,abort=true) {
   const mic=job.mic
   job.mic=null
   if(!mic) return
-  mic.onresult=mic.onerror=mic.onend=mic.onstart=mic.onspeechstart=mic.onaudioend=null
+  mic.onresult=mic.onerror=mic.onend=mic.onstart=mic.onaudiostart=mic.onspeechstart=mic.onaudioend=null
   if(abort) {
     try {mic.abort()} catch { /* Already ended. */ }
   }
@@ -93,9 +93,9 @@ export function useVoice(language,onAnswer,onFailure) {
         mic.maxAlternatives=3
         const read=speechReader(language==='math' ? mic.lang : language)
         const active=()=>current.current===job && job.mic===mic
-        let error,received=false,lastPreview
-        // There is only one timer: idle detection, waiting for a final or
-        // waiting for a replacement session. Never race two restarts.
+        let error,received=false,lastPreview,startedListening=false,closing=false
+        // Only time pending operations. A healthy, silent microphone can stay
+        // open indefinitely without prompting the OS to signal a new session.
         function arm(ms,fn) {
           clearTimeout(job.timer)
           job.timer=setTimeout(()=>{if(active()) fn()},ms)
@@ -107,7 +107,8 @@ export function useVoice(language,onAnswer,onFailure) {
           if(languageRetry) job.locale++
           else if(!continuous) return fail('speech')
           else if(error==='language-not-supported') return fail('language')
-          else if((error && error!=='no-speech') || (!received && performance.now()-started<1500)) job.failures++
+          else if((error && error!=='no-speech') ||
+            (!received && (performance.now()-started<1500 || (closing && !ended)))) job.failures++
           else job.failures=0
           if(job.failures>=4) return fail(error==='audio-capture' ? 'input' : 'speech')
           retire(job,!ended)
@@ -116,12 +117,23 @@ export function useVoice(language,onAnswer,onFailure) {
           job.timer=setTimeout(listen,job.failures ? 350*2**(job.failures-1) : 120)
         }
         function ready() {
-          if(!active() || error) return
+          if(!active() || error || startedListening) return
+          startedListening=true
           job.started=true
           setRecovering(false)
-          if(continuous) arm(14000,()=>renew())
+          if(continuous && !closing) clearTimeout(job.timer)
         }
-        mic.onstart=mic.onspeechstart=ready
+        function requestFinal() {
+          closing=true
+          arm(2200,()=>renew())
+          try {mic.stop()} catch {renew()}
+        }
+        mic.onstart=mic.onaudiostart=ready
+        mic.onspeechstart=()=>{
+          if(!active() || error || closing) return
+          ready()
+          if(continuous) arm(6500,requestFinal)
+        }
         mic.onresult=event=>{
           if(!active() || error) return
           const {final,partial:preview}=read(event)
@@ -132,10 +144,11 @@ export function useVoice(language,onAnswer,onFailure) {
             setPartial(preview ?? null)
             // Give feedback immediately but never score a half-spoken number.
             // If a provisional result stalls, ask the engine to finish it.
-            if(preview!==undefined) arm(1800,()=>{
-              arm(2200,()=>renew())
-              try {mic.stop()} catch {renew()}
-            })
+            // A late final after audioend is valid but capture is still over.
+            if(!closing) {
+              if(preview!==undefined) arm(1800,requestFinal)
+              else clearTimeout(job.timer)
+            }
           }
           if(final===undefined) return
           received=true
@@ -158,10 +171,16 @@ export function useVoice(language,onAnswer,onFailure) {
         }
         mic.onend=()=>renew(true)
         mic.onaudioend=()=>{
-          if(active() && continuous && !error) arm(1800,()=>renew())
+          if(!active() || !continuous || error || closing) return
+          closing=true
+          arm(1800,()=>renew())
         }
         // Do not keep reopening an unanswered permission request.
-        arm(continuous ? 14000 : 10000,()=>continuous && job.started ? renew() : fail('speech'))
+        arm(continuous ? 14000 : 10000,()=>{
+          if(!continuous || !job.started) return fail('speech')
+          error='startup-timeout'
+          renew()
+        })
         if(job.stream) mic.start(job.stream.getAudioTracks()[0])
         else mic.start()
       } catch(error) { fail(failureType(error.name)) }

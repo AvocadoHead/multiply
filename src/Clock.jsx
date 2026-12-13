@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef} from 'react'
-import {Bell, RotateCcw, Timer, VolumeX} from 'lucide-react'
+import {Bell, RotateCcw, Timer, Volume2, VolumeX} from 'lucide-react'
 
 export function Seconds({ms,language}) {
   const value=Math.floor(ms/1000)
@@ -9,7 +9,8 @@ export function Seconds({ms,language}) {
   return <time dateTime={'PT'+value+'S'}>{language==='math' ? value+'″' : print(value)}</time>
 }
 
-export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,setOpen,restart}) {
+export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,setOpen,restart,
+  labels,volume,changeVolume,mute,answers,toggleAnswers,hearLevel}) {
   const wrap=useRef(null)
   const second=Math.floor(ms/1000)%60
   useEffect(()=>{
@@ -42,12 +43,22 @@ export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,se
     </button>
     {open && <section className="clock-panel" aria-label={label}>
       <Seconds {...{ms,language}}/>
-      <div className="sounds" role="group" aria-label={soundLabel}>
+      <div className="sounds" role="group" aria-label={label}>
         {['tick','bell','off'].map((name,i)=>{
           const Icon=[Timer,Bell,VolumeX][i]
           return <button key={name} data-mode={name} aria-pressed={mode===name}
             onClick={event=>change(event,name)}><Icon size={18}/>{copy[i]}</button>
         })}
+      </div>
+      <label className="answer-sounds">
+        <input type="checkbox" checked={answers} onChange={toggleAnswers}/>
+        {labels[6]}
+      </label>
+      <div className="level">
+        <button className="tool" data-action="mute" aria-pressed={!volume} aria-label={copy[2]+' · '+labels[5]}
+          title={copy[2]+' · '+labels[5]} onClick={mute}>{volume ? <Volume2/> : <VolumeX/>}</button>
+        <input dir="ltr" type="range" min="0" max="100" value={Math.round(volume*100)} aria-label={labels[5]}
+          onChange={event=>changeVolume(event.target.valueAsNumber/100)} onPointerUp={hearLevel}/>
       </div>
       <button className="reset" onClick={restart}><RotateCcw size={16}/>{t.restart}</button>
     </section>}
