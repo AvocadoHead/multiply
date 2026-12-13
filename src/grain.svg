@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320">
+<filter id="stock" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="4" stitchTiles="stitch" result="grain"/>
+  <feTurbulence type="fractalNoise" baseFrequency=".15 .33" numOctaves="4" seed="125" stitchTiles="stitch" result="pulp"/>
+  <feComposite in="grain" in2="pulp" operator="arithmetic" k2=".72" k3=".28"/>
+  <feColorMatrix type="matrix" values="1.2 1.2 1.2 0 -1.34 1.2 1.2 1.2 0 -1.34 1.2 1.2 1.2 0 -1.34 0 0 0 0 1"/>
+</filter><path fill="#fff" filter="url(#stock)" d="M0 0h320v320H0z"/></svg>

@@ -1,0 +1,77 @@
+import {digits} from './game.js'
+import {translationFor} from './i18n.js'
+import spellings from './locales/numbers.json' with {type:'json'}
+
+// Keep vowel signs in scripts where they form part of the word. Ignore optional
+// Hebrew and Arabic pointing, Latin accents, compound separators and soft breaks.
+function key(text, locale) {
+  return text.toLocaleLowerCase(locale).normalize('NFD')
+    .replace(/([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu, '$1')
+    .replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0640\u064b-\u065f\u0670]/gu, '')
+    .replace(/[\s\p{Pd}\u00ad\u200b-\u200d’‘ʻʼ']/gu, '')
+    .normalize('NFC')
+}
+
+function addHebrew(add) {
+  const units = [
+    ['אחת','אחד'], ['שתיים','שתים','שניים','שנים'], ['שלוש','שלש','שלושה','שלשה'],
+    ['ארבע','ארבעה'], ['חמש','חמישה','חמשה'], ['שש','שישה','ששה'],
+    ['שבע','שבעה'], ['שמונה','שמנה'], ['תשע','תשעה']
+  ]
+  add('עשרה', 10)
+  units.forEach((forms, i) => {
+    for (const form of forms) {
+      add(form, i + 1)
+      add(form + ' עשר', i + 11)
+      add(form + ' עשרה', i + 11)
+      for (let tens = 20; tens < 100; tens += 10) {
+        add(spellings.he[tens] + ' ו' + form, tens + i + 1)
+      }
+    }
+  })
+}
+
+const dictionaries = new Map()
+function lookup(text, locale) {
+  let index = dictionaries.get(locale)
+  if (!index) {
+    index = new Map()
+    const add = (word, value) => index.set(key(word, locale), value)
+    spellings[locale].forEach(add)
+    if (locale === 'he') addHebrew(add)
+    if (locale === 'en') {
+      add('a hundred', 100)
+      add('hundred', 100)
+    }
+    if (locale === 'ar') {
+      add('مئة', 100)
+      add('أحد عشر', 11)
+      add('اثني عشر', 12)
+      add('اثنين', 2)
+      spellings.ar.slice(20, 100).forEach((word, i) => {
+        add(word.replace(/ون$/, 'ين').replace(/^إثنان/, 'اثنين'), 20 + i)
+      })
+    }
+    if (locale === 'de') add('hundert', 100)
+    if (locale.startsWith('zh')) add('零', 0)
+    if (locale === 'ko') add('영', 0)
+    dictionaries.set(locale, index)
+  }
+  return index.get(key(text, locale))
+}
+
+// A transcript must be one complete answer. digits() alone would extract a
+// result from an equation, drop minus signs and silently truncate long input.
+export function parseAnswer(text, locale = 'en') {
+  if (typeof text !== 'string' || text.length > 256) return null
+  const value = text.replace(/[\u061c\u200e\u200f]/gu, '').trim()
+  if (/^\p{Nd}{1,3}$/u.test(value)) {
+    const result = Number(digits(value))
+    return result <= 100 ? result : null
+  }
+  if (!value || /\p{Nd}|^\p{Pd}/u.test(value)) return null
+  const word = value.replace(/[.!?。！？؟]+$/u, '').trim()
+  const code = translationFor(locale)
+  const local = Object.hasOwn(spellings, code) ? lookup(word, code) : undefined
+  return local ?? lookup(word, 'en') ?? lookup(word, 'he') ?? null
+}
