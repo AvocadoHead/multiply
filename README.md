@@ -21,6 +21,8 @@ After finishing a board, choose **Copy challenge link** in the history panel. Th
 
 ## Groups and usage
 
+The whole game, including groups and results, works as a guest. **Sign in with Google** is optional in the hosted pilot. Open the pair counter and choose **Private group** to find it. To return to a group from another device, use its invitation link and sign in with the same Google account before choosing **Join group**. Guest membership stays separate, including the creator's permissions and any times already shared. Sign out from the group panel on shared devices. [About Multiply](https://avocadohead.github.io/multiply/about.html) · [Privacy policy](https://avocadohead.github.io/multiply/privacy.html) · [Terms of use](https://avocadohead.github.io/multiply/privacy.html#terms)
+
 Open the pair counter and choose **Private group** to create a group and copy an invitation. The invitation is a bearer link. Anyone who receives it can choose to join, including someone it was forwarded to. Follow a link to see the invitation first. Players get a number after joining. Use **Share this result** after completing a board, then **Refresh** to see the latest standings. A leaderboard shows each player's fastest shared time. A device can report its own time, so use this for friendly practice. Up to 64 people can join a group.
 
 - Guest membership belongs to the browser profile. Anyone using that profile shares its permissions. Clearing browser data can lose access, including ownership. A player can leave to remove their result. The owner can delete the whole group. Groups close 30 days after creation and expired rows are purged on subsequent group creation.
@@ -57,14 +59,17 @@ npm run dev
 npm test
 npm run build
 npm run test:browser
+node tests/account-browser.mjs
 ```
 
 For browser tests, set `CHROME_PATH` to a local Chrome executable or install the Playwright browser with `npx playwright install chromium`. The macOS default Chrome path is detected automatically. Set `SCREENSHOTS=1` to save local screenshots. Set `BASE_URL` to test a deployed copy.
+
+The account browser test builds a separate local copy with the Google button enabled. It intercepts all provider and database requests to check invitation handling, sign-in, cancellation, guest identity, reload and sign-out without using a real account or changing the published build.
 
 The unit suite checks 100 shuffled boards, Unicode input, all 13,433 dictionary entries, simulated transcripts for every board product in every locale, saved games, local history and locale selection. The browser suite covers 390 × 844, 320 × 640 and 1440 × 900, plus landscape at 844 × 390. It checks challenge links across isolated profiles, the exact cells after every answer, input and restart flows, language persistence, paper projection, reduced motion, study zoom and resumption, beat scheduling, mute and volume persistence, the ending melody, timer reset, completion, input selection, microphone release and hands-free answers with simulated speech and synthetic audio. An Android simulation includes 14 English answers across result resets and silence, rapid Spanish responses with a language fallback, batched Hebrew answers with a pending preview, and a full 55-answer Hebrew board in one session. The finish check verifies both waves and the sparkle timing. A physical microphone and real recognition service are outside the automated tests.
 
 ## Publishing
 
-Vite builds the static site to `docs/`. GitHub Pages serves that directory from `main`. Rebuild it after a source change and review the generated diff alongside the source. The browser suite simulates group membership, consent, counter delivery failures and private score sharing. Authentication tests use simulated provider responses.
+For the configured GitHub Pages deployment, run `npm run build:pages` to include the optional Google button. The ordinary `npm run build` command leaves it off for development. Vite builds the static site to `docs/`. GitHub Pages serves that directory from `main`. Rebuild it after a source change and review the generated diff alongside the source. The browser suite simulates group membership, consent, counter delivery failures and private score sharing. Authentication tests use simulated provider responses.
 
 The [time-zone map](scripts/zones.mjs) is generated from the public-domain IANA zone table. The [number generator](scripts/numbers.py) uses macOS ICU spellings and additional language-specific rules. Prebuilt data is included. Third-party library and font notices are in [public](public/).

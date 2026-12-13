@@ -187,7 +187,7 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
 .how {padding:0 0 6px;line-height:1.5}
 .how div {justify-content:center;font-size:24px;color:var(--signal);font-weight:450;border-block:1px solid var(--hair);padding:9px;gap:10px}
 .how p {padding:14px 0;font-size:17px}
-.how p:last-child {padding-bottom:0;color:var(--quiet)}
+.how p:last-of-type {padding-bottom:0;color:var(--quiet)}
 @media(hover:hover) {
   button:not(:disabled):hover,summary:hover {color:var(--signal)}
   .languages button:hover,.keypad button:not(:disabled):hover {background:var(--mist)}
@@ -467,3 +467,9 @@ input[type=range]::-moz-range-thumb {border:0;background:var(--signal);width:14p
 .groups li svg {margin-inline-start:auto;color:var(--signal)}
 .groups li[aria-current=true] {color:var(--signal);background:var(--wash)}
 .group-exit {font-size:14px;color:var(--muted)}
+.account-choice {border-top:1px solid var(--hair);margin-top:14px;padding-top:8px}
+.account-choice small {line-height:1.45;text-wrap:pretty}
+.privacy {display:block;text-align:center;font-size:13px;line-height:1.5;color:var(--quiet)}
+.privacy a {display:inline-block;padding:6px 3px;color:inherit;text-underline-offset:.23em}
+.privacy a:hover,.privacy a:focus-visible {color:var(--signal)}
+.how .privacy {margin-top:14px}

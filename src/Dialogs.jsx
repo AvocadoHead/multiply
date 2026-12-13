@@ -4,6 +4,7 @@ import {Seconds} from './Clock.jsx'
 import Microphone from './Microphone.jsx'
 import History from './History.jsx'
 import Groups from './Groups.jsx'
+import Privacy from './Privacy.jsx'
 import groups from './locales/groups.js'
 import progress from './locales/progress.js'
 import {autoName, locales, displayName, isRtl} from './i18n.js'
@@ -76,6 +77,7 @@ export default function Dialog({kind, close, restart, format, t, language, choic
         {!math && <p>{t.enter}</p>}
         <div dir="ltr">{format(6)} × {format(7)} = {format(7)} × {format(6)}</div>
         {!math && <><p>{t.mirrors}</p><p>{t.relax}</p></>}
+        <Privacy language={language}/>
       </div>}
       {kind==='restart' && <div className="actions">
         <button onClick={close}>{math ? '×' : t.cancel}</button>

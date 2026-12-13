@@ -139,10 +139,15 @@ function App() {
   const [game,setGame] = useState(()=>restoreBoard(storage.get('board')) || newBoard())
   const [stats,setStats]=useState(readHistory)
   const [target,setTarget]=useState(currentChallenge)
+  const [groupVisit,setGroupVisit]=useState(0)
   useEffect(()=>{
     const changed=()=>{
       setTarget(currentChallenge())
-      if(openingGroup()) open('groups')
+      if(openingGroup()) {
+        // A new invite may arrive while the previous group is still open.
+        setGroupVisit(visit=>visit+1)
+        open('groups')
+      }
     }
     window.addEventListener('hashchange',changed)
     return ()=>window.removeEventListener('hashchange',changed)
@@ -501,7 +506,7 @@ function App() {
         </>}
       </div>
     </main>
-    {dialog && <Dialog {...{t,language,choice,automatic,select,format,restart,voiceCopy,copy}}
+    {dialog && <Dialog key={groupVisit} {...{t,language,choice,automatic,select,format,restart,voiceCopy,copy}}
       historyProps={{stats,setStats,target,dismissTarget,openGroups:()=>open('groups')}}
       score={complete ? Math.round(accumulated) : null} settings={voice.settings} error={micError}
       kind={dialog} consent={startVoice} close={closeDialog}/>}

@@ -4,6 +4,7 @@ import {groupRequest,isCounting,setCounting} from './online.js'
 import {completeLogin,getAccessToken,isSignedIn,login,loginPending,signOut} from './account.js'
 import groups from './locales/groups.js'
 import {duration} from './game.js'
+import Privacy from './Privacy.jsx'
 
 const googleEnabled=import.meta.env.VITE_GOOGLE_LOGIN==='true'
 const inviteKey='multiply.v1.invitation'
@@ -56,6 +57,7 @@ export function OnlineOptions({language,openGroups}) {
         onChange={event=>setEnabled(setCounting(event.target.checked))}/>
       <span>{labels[10]}<small>{labels[11]}</small></span>
     </label>
+    <Privacy language={language}/>
   </div>
 }
 
@@ -88,8 +90,10 @@ export default function Groups({language,format,t,score}) {
     setError(false)
     setConfirm(false)
     try {
-      const device=current?.device || randomKey()
       const invite=current?.invite || incoming || randomKey()
+      // Returning from canceled sign-in should reuse this guest's membership.
+      const member=action==='join' ? saved.find(r=>r.invite===invite) : current
+      const device=member?.device || randomKey()
       let token
       if(googleEnabled) {
         if(signed) token=await getAccessToken()
@@ -99,7 +103,7 @@ export default function Groups({language,format,t,score}) {
         forget(current)
         return
       }
-      const next={device,invite,expires:result.expires,shared:action==='score'?score:current?.shared}
+      const next={device,invite,expires:result.expires,shared:action==='score'?score:member?.shared}
       setSaved(remember(signed,next))
       setRoom(next)
       setTable(result)
@@ -116,13 +120,15 @@ export default function Groups({language,format,t,score}) {
   useEffect(()=>{
     if(googleEnabled && loginPending()) {
       setBusy(true)
+      // Restore only the invitation, on success or cancellation. An account
+      // must explicitly join, even if a guest already belongs to this group.
+      const link=sessionStorage.getItem(inviteKey)
+      sessionStorage.removeItem(inviteKey)
+      setIncoming(valid(link)?link:null)
+      setRoom(null)
       completeLogin().then(()=>{
-        const link=sessionStorage.getItem(inviteKey)
-        sessionStorage.removeItem(inviteKey)
         setSigned(true)
         setSaved(rooms(true))
-        setIncoming(valid(link)?link:null)
-        setRoom(null)
       }).catch(()=>setError(true)).finally(()=>setBusy(false))
     } else if(room) request('list')
   },[])
@@ -131,7 +137,8 @@ export default function Groups({language,format,t,score}) {
     setBusy(true)
     try {
       if(!signed) {
-        if(incoming) sessionStorage.setItem(inviteKey,incoming)
+        const invite=incoming || room?.invite
+        if(invite) sessionStorage.setItem(inviteKey,invite)
         else sessionStorage.removeItem(inviteKey)
         await login()
       } else {
@@ -198,7 +205,15 @@ export default function Groups({language,format,t,score}) {
     {!table && !room && <button className="primary" data-action={incoming?'join-group':'create-group'}
       disabled={busy} onClick={()=>request(incoming?'join':'create')}><Users size={18}/>{label[incoming?2:1]}</button>}
     {error && <p role="alert">{label[9]}{room && <button className="tool" aria-label={label[5]} onClick={()=>request('list')}><RefreshCw/></button>}</p>}
-    {googleEnabled && (signed || !room) && <button disabled={busy} data-action="google" onClick={account}>{label[signed?13:12]}</button>}
     <small>{label[16]}{table?.expires && <> · {new Date(table.expires).toLocaleDateString(language==='math'?'en':language)}</>}</small>
+    {googleEnabled && <div className="account-choice">
+      {!signed && <small lang={language==='he'?'he':'en'} dir="auto">
+        {language==='he'
+          ? 'אפשר לשחק גם כאורחים. כדי לחזור לקבוצה במכשיר אחר עם קישור ההזמנה, אפשר להיכנס באמצעות האימייל והפרופיל הבסיסי ב־Google.'
+          : 'You can play as a guest. To return on another device with your invitation, sign in with your Google email and basic profile.'}
+      </small>}
+      <button disabled={busy} data-action="google" onClick={account}>{label[signed?13:12]}</button>
+    </div>}
+    <Privacy language={language}/>
   </div>
 }
