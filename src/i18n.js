@@ -49,9 +49,11 @@ export function detect(languages, deviceLocale, zone) {
   const locale = new Intl.Locale(first)
   const systemRegion = deviceLocale && new Intl.Locale(deviceLocale).region
   let region = locale.region || systemRegion
-  // Only use the time zone when the browser reports a generic/default region.
-  if (first === 'en-US' || !region) {
-    region = systemRegion && systemRegion !== 'US' ? systemRegion : zones[zone] || region
+  // An English browser can inherit its region from its distribution.
+  // Prefer a local zone over an English-speaking default, while keeping an
+  // explicit regional preference such as en-IL even when travelling.
+  if (!region || (locale.language === 'en' && ['US','GB','AU','CA','NZ','IE'].includes(region))) {
+    region = zones[zone] || systemRegion || region
   }
   const preferred = preferences.map(translationFor).filter(Boolean)
   const primary = translationFor(first)

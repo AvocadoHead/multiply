@@ -10,6 +10,10 @@ test('locale matching recognizes region, script and preference', () => {
     ['en-GB','en'],['es-MX','es'],['hi-IN','hi'],['sr-Latn','sr-Latn'],['de-CH','de']
   ]) assert.equal(detect([pref],pref),expected,pref)
   assert.equal(detect(['en-US'],'en-US','Asia/Jerusalem'),'he')
+  assert.equal(detect(['en-GB','en'],'en-GB','Asia/Jerusalem'),'he')
+  assert.equal(detect(['en-GB','ar-IL'],'en-GB','Asia/Jerusalem'),'ar')
+  assert.equal(detect(['en-IL'],'en-IL','Europe/London'),'he')
+  assert.equal(detect(['en-GB'],'en-GB','Europe/London'),'en')
   assert.equal(detect(['en-US'],'en-US','America/Chicago'),'en')
   assert.equal(detect(['und'],'und'),'math')
   assert.equal(isRtl('ur'),true)
