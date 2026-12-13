@@ -2,7 +2,10 @@ import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallbac
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Globe2, Aperture, RotateCcw, CircleHelp, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
-import {BookOpen, Play, Minus, Plus, Scan} from 'lucide-react'
+import {BookOpen, Play, Minus, Plus, Scan, ChartNoAxesColumn, Flag, Trophy} from 'lucide-react'
+import {currentChallenge} from './History.jsx'
+import {readHistory,recordFinish} from './history.js'
+import progressText from './locales/progress.js'
 import Clock, {Seconds} from './Clock.jsx'
 import practice from './locales/practice.js'
 import studyText from './locales/study.js'
@@ -103,8 +106,10 @@ function Keypad({format, t, press, locked, empty}) {
   </div>
 }
 
-function Summary({game,format,t,math,language,restart}) {
+function Summary({game,format,t,math,language,restart,stats,target,showHistory}) {
   const heading = useRef(null)
+  const copy=progressText[language] || progressText.en
+  const achieved=target && Math.floor(total(game.times)/1000)<=Math.floor(target/1000)
   useEffect(()=>{heading.current.focus({preventScroll:true})},[])
   return <section className="summary">
 
@@ -113,6 +118,10 @@ function Summary({game,format,t,math,language,restart}) {
       <span>{language==='he'?'ב־':''}<Seconds ms={total(game.times)} language={language}/></span>
     </h2>
     <button className="primary play-again" onClick={restart} aria-label={t.again}><RotateCcw size={19}/>{!math && t.again}</button>
+    {(target || stats.best!==null) && <button className="record" onClick={showHistory}>
+      {target ? (achieved ? <Check size={17}/> : <Flag size={17}/>) : <Trophy size={17}/>}
+      {target ? copy[7] : copy[2]} <bdi dir="ltr">{duration(target || stats.best,format)}</bdi>
+    </button>}
     <details>
       <summary>{math ? '× ⏱' : t.perPair}</summary>
       <p>{t.time} <time dir="ltr">{duration(total(game.times),format)}</time></p>
@@ -126,13 +135,24 @@ function Summary({game,format,t,math,language,restart}) {
 
 function App() {
   const [game,setGame] = useState(()=>restoreBoard(storage.get('board')) || newBoard())
+  const [stats,setStats]=useState(readHistory)
+  const [target,setTarget]=useState(currentChallenge)
+  useEffect(()=>{
+    const changed=()=>setTarget(currentChallenge())
+    window.addEventListener('hashchange',changed)
+    return ()=>window.removeEventListener('hashchange',changed)
+  },[])
+  function dismissTarget() {
+    history.replaceState(null,'',location.pathname+location.search)
+    setTarget(null)
+  }
   const [choice,setChoice] = useState(()=>{
     const saved = storage.get('language')
     return locales.includes(saved) || saved==='math' ? saved : 'auto'
   })
   const [automatic,setAutomatic] = useState(deviceLanguage)
   const [tilted,setTilted] = useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches && storage.get("tilt")!=="false")
-  const [dialog,setDialog] = useState(null)
+  const [dialog,setDialog] = useState(()=>target && game.times.length<pairCount ? 'challenge' : null)
   const [theme,setTheme] = useState(()=>storage.get("theme")==="light" ? "light":"dark")
   const [sound,setSound] = useState(()=>{
     const saved=storage.get('sound')
@@ -167,6 +187,7 @@ function App() {
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
   const labels=studyText[language] || studyText.en
+  const progress=progressText[language] || progressText.en
   const voice = useVoice(language,raw=>flushSync(()=>submit(raw,true)),reason=>{
     if(reason==='speech') {
       if(!success && !complete) setFeedback('speech')
@@ -235,7 +256,10 @@ function App() {
     if (value!=null) setAnswer(String(value))
     setFeedback(next===game?'wrong':'right')
     if(next!==game) {
-      if(next.times.length===pairCount) voice.stop()
+      if(next.times.length===pairCount) {
+        voice.stop()
+        setStats(recordFinish(next))
+      }
       setGame(next)
     }
     else if(words) requestAnimationFrame(()=>input.current?.select())
@@ -375,10 +399,14 @@ function App() {
       <header className="masthead">
         <div className="identity">
           <h1 className={heading.length>14?'long':''}>{heading}</h1>
-          {!study && <div className="progress" data-count={count} role="progressbar" aria-label={t.pairs}
-            aria-valuemax={pairCount} aria-valuemin={0} aria-valuenow={count}>
-            <bdi dir="ltr"><span>{format(count)}</span> / {format(pairCount)}</bdi>
-          </div>}
+          {!study && <button className={'count-button'+(target?' challenge':'')} data-action="history"
+            title={target?progress[7]:progress[2]} aria-haspopup="dialog" onClick={()=>open('history')}
+            aria-label={progress[2]+' · '+t.pairs+' '+format(count)+' / '+format(pairCount)}>
+            <span className="progress" data-count={count}>
+              {target?<Flag/>:<ChartNoAxesColumn/>}
+              <bdi dir="ltr"><span>{format(count)}</span> / {format(pairCount)}</bdi>
+            </span>
+          </button>}
         </div>
         <nav>
           <Tool action="study" label={labels[study?1:0]} onClick={toggleStudy} disabled={success}>
@@ -406,7 +434,7 @@ function App() {
         <Board {...{game,pair,format,tilted,celebrate,study,zoom}} onZoom={setZoom} onInspect={inspect}
           fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
         {study ? <StudyTools {...{labels,zoom,setZoom,format,math,cell}}/> :
-        complete ? <Summary {...{game,format,t,math,language,restart}}/> : <>
+        complete ? <Summary {...{game,format,t,math,language,restart,stats,target}} showHistory={()=>open('history')}/> : <>
           <div className={'entry '+feedback}>
             <div className="input-tools">
               <Tool action="keyboard" label={keyLabel} aria-pressed={keypad} onClick={()=>setKeypad(!keypad)}><Keyboard/></Tool>
@@ -455,7 +483,9 @@ function App() {
         </>}
       </div>
     </main>
-    {dialog && <Dialog {...{t,language,choice,automatic,select,format,restart,voiceCopy,copy}} settings={voice.settings} error={micError} kind={dialog} consent={startVoice} close={()=>setDialog(null)}/>}
+    {dialog && <Dialog {...{t,language,choice,automatic,select,format,restart,voiceCopy,copy}}
+      historyProps={{stats,setStats,target,dismissTarget}} settings={voice.settings} error={micError}
+      kind={dialog} consent={startVoice} close={()=>setDialog(null)}/>}
   </>
 }
 

@@ -407,3 +407,42 @@ input[type=range]::-moz-range-thumb {border:0;background:var(--signal);width:14p
   .study-tools {grid-area:1/2/3/3;max-width:100%;min-width:0;padding:0 8px}
   .zoom-tools {width:100%}
 }
+
+/* The pair counter opens a private device history. */
+.count-button {min-height:40px;gap:7px;color:var(--quiet)}
+.count-button svg {width:15px;height:15px}
+.count-button .progress {display:flex;align-items:center;gap:7px}
+.count-button:hover .progress,.count-button.challenge {color:var(--signal)}
+.history {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:center;font-size:15px}
+.history dl {margin:0;border-block:1px solid var(--hair);padding:9px 0}
+.history dl div,.history ol li,.history dt,.challenge-target {display:flex;align-items:center;gap:8px}
+.history dl div {justify-content:space-between;min-height:30px}
+.history dt {text-align:start;color:var(--quiet)}
+.history dd {margin:0;font-size:18px;white-space:nowrap}
+.history dl div:last-child {margin-top:6px}
+.history dl div:last-child :is(dt,dd) {color:var(--signal)}
+.history h3 {font-size:14px;font-weight:500;color:var(--quiet);margin:12px 0 4px;text-align:start}
+.history ol {margin:0;padding:0;list-style:none;font-size:14px}
+.history ol li {padding-block:4px;font-variant-numeric:tabular-nums}
+.history ol time {width:27%;text-align:start}
+.history ol i {flex:1;display:block;height:3px;background:var(--hair)}
+.history ol b {height:100%;display:block;background:var(--muted)}
+.history ol li:first-child b {background:var(--signal)}
+.history input[readonly] {width:100%;font-size:13px;color:var(--quiet)}
+.review-pairs {display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:6px 12px;padding:10px 0;border-block:1px solid var(--hair);font-size:16px}
+.review-pairs span {white-space:nowrap}
+.clear-history {min-height:44px;font-size:14px;color:var(--muted)}
+.history small {display:block;color:var(--muted);margin-top:6px}
+.challenge-target {justify-content:center;flex-wrap:wrap;color:var(--signal);font-size:14px;gap:5px}
+.challenge-target .tool {min-width:30px}
+.challenge-intro {text-align:center}
+.challenge-intro p {display:flex;align-items:center;justify-content:center;gap:10px;font-size:30px;padding:18px 0 22px;border-block:1px solid var(--hair)}
+.challenge-intro .primary {margin-top:12px}
+.summary .record {display:flex;gap:7px;align-items:center;font-size:15px;color:var(--quiet)}
+@media(max-width:550px) {
+  .identity {gap:0}
+  .identity h1.long {line-height:1.06}
+  .count-button {min-height:20px}
+  .count-button .progress {gap:5px}
+  .count-button svg {height:13px;width:13px}
+}

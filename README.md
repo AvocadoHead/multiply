@@ -13,6 +13,12 @@ Fill a 10 × 10 multiplication table in 55 turns. Type the product and press **E
 5. **Make answers forgiving.** A wrong answer leaves both the current pair and earlier work intact. Language, theme, tilt, sound and progress persist in local browser storage when available.
 6. **Explore the full table.** The book opens study mode with all 100 products. A tap magnifies a square and shows its equation below. Drag, pinch or use the slider for up to 3× magnification. With the table focused, Enter toggles magnification, arrows move the view and 0 fits the board. The camera steadies while zoomed. Returning restores the current question and input. Listening ends on entry and requires a new tap.
 
+## Personal practice and challenges
+
+The small chart beside the pair count opens this browser's history. Finishing a board records the active time, day and three slowest pairs. The history shows the number of completed boards, total active practice time on those boards, a personal best, the latest five times and pairs to revisit from the last board. A reload does not create a result. The 30 most recent boards remain on the device along with the lifetime counters. Clearing history asks for confirmation and preserves the current board. People sharing a browser profile share these statistics.
+
+After finishing a board, choose **Copy challenge link** in the history panel. The URL fragment contains only the target duration in milliseconds. Opening it shows the target and keeps any existing progress. The goal is to match or beat the target in whole active seconds. Play stays untimed on screen. Challenges are informal and use the regular practice clock. No results are sent back to the sender. Use the × beside the target in history to leave the challenge.
+
 ## Languages and voice
 
 The interface includes 133 locale choices for 130 languages, plus a symbol-based mode. Initial selection uses browser preferences and region hints, with a time-zone fallback. The globe opens a searchable list with a return-to-device option. No GPS or location lookup is needed.
@@ -41,7 +47,7 @@ npm run test:browser
 
 For browser tests, set `CHROME_PATH` to a local Chrome executable or install the Playwright browser with `npx playwright install chromium`. The macOS default Chrome path is detected automatically. Set `SCREENSHOTS=1` to save local screenshots. Set `BASE_URL` to test a deployed copy.
 
-The unit suite checks 100 shuffled boards, Unicode input, all 13,433 dictionary entries, simulated transcripts for every board product in every locale, saved games and locale selection. The browser suite covers 390 × 844, 320 × 640 and 1440 × 900, plus a landscape motion check at 844 × 390. It checks the exact cells after every answer, input and restart flows, language persistence, paper projection, reduced motion, study zoom and resumption, beat scheduling, mute and volume persistence, the ending melody, timer reset, completion, input selection, microphone release and hands-free answers with simulated speech and synthetic audio. An Android simulation includes 14 English answers across result resets and silence, rapid Spanish responses with a language fallback, and a full 55-answer Hebrew board in one session. A physical microphone and real recognition service are outside the automated tests.
+The unit suite checks 100 shuffled boards, Unicode input, all 13,433 dictionary entries, simulated transcripts for every board product in every locale, saved games, local history and locale selection. The browser suite covers 390 × 844, 320 × 640 and 1440 × 900, plus landscape at 844 × 390. It checks challenge links across isolated profiles, the exact cells after every answer, input and restart flows, language persistence, paper projection, reduced motion, study zoom and resumption, beat scheduling, mute and volume persistence, the ending melody, timer reset, completion, input selection, microphone release and hands-free answers with simulated speech and synthetic audio. An Android simulation includes 14 English answers across result resets and silence, rapid Spanish responses with a language fallback, and a full 55-answer Hebrew board in one session. A physical microphone and real recognition service are outside the automated tests.
 
 ## Publishing
 
