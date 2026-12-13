@@ -29,26 +29,39 @@ test('regional speech preferences never switch the chosen interface language',()
 
 test('a revised interim stays a preview and a final before a trailing interim counts once',()=>{
   const read=speechReader('he')
-  assert.deepEqual(read({results:[partial('ארבעים')]}),{partial:40,final:undefined})
-  assert.deepEqual(read({results:[partial('ארבעים ושתיים')]}),{partial:42,final:undefined})
+  assert.deepEqual(read({results:[partial('ארבעים')]}),{partial:40,finals:[]})
+  assert.deepEqual(read({results:[partial('ארבעים ושתיים')]}),{partial:42,finals:[]})
   const results=[result('ארבעים ושתיים'),partial('שש')]
-  assert.deepEqual(read({results}),{partial:6,final:42})
-  assert.deepEqual(read({results}),{partial:6,final:undefined})
+  assert.deepEqual(read({results}),{partial:6,finals:[42]})
+  assert.deepEqual(read({results}),{partial:6,finals:[]})
   results[1]=result('שישים ושלוש')
-  assert.equal(read({results,resultIndex:1}).final,63)
-  assert.equal(read({results,resultIndex:0}).final,undefined)
+  assert.deepEqual(read({results,resultIndex:1}).finals,[63])
+  assert.deepEqual(read({results,resultIndex:0}).finals,[])
   results.push(result('שישים ושלוש'))
-  assert.equal(read({results,resultIndex:2}).final,63)
+  assert.deepEqual(read({results,resultIndex:2}).finals,[63])
+})
+
+test('batched finals arrive in order, survive a slot reset and never replay the delivered prefix',()=>{
+  const read=speechReader('he')
+  const results=[result('אחת'),result('שתיים'),partial('שלוש')]
+  assert.deepEqual(read({results}),{finals:[1,2],partial:3})
+  assert.deepEqual(read({results}),{finals:[],partial:3})
+  results.splice(2,1,result('שלוש'),result('ארבע'),result('ארבע'))
+  assert.deepEqual(read({results,resultIndex:1}).finals,[3,4,4])
+  assert.deepEqual(read({results}).finals,[])
+  const reset=[result('חמש'),result('שש')]
+  assert.deepEqual(read({results:reset}).finals,[5,6])
+  assert.deepEqual(read({results:reset}).finals,[])
 })
 
 test('a rolling slot is allowed to reset and carry its previously delivered prefix',()=>{
   const read=speechReader('en')
   for(const [text,expected] of [['one',1],['one two',2],['one two three',3],
     ['four',4],['four.',undefined],['forty',40],['forty two',42],['6 × 7',null]]) {
-    assert.equal(read({results:[result(text)]}).final,expected,text)
+    assert.deepEqual(read({results:[result(text)]}).finals,expected===undefined ? [] : [expected],text)
   }
-  assert.equal(read({results:[result('today','twenty eight')]}).final,28)
-  assert.equal(read({results:[result('nine','eight')]}).final,9)
+  assert.deepEqual(read({results:[result('today','twenty eight')]}).finals,[28])
+  assert.deepEqual(read({results:[result('nine','eight')]}).finals,[9])
 })
 
 test('localized number words, digits and punctuation work throughout a 55-turn spoken board',()=>{
@@ -61,9 +74,9 @@ test('localized number words, digits and punctuation work throughout a 55-turn s
       const word=spellings[code]?.[n]
       assert.ok(word,code)
       results.push(result(word+'。'))
-      assert.equal(read({results,resultIndex:results.length-1}).final,n,code+' '+word)
-      assert.equal(read({results,resultIndex:results.length-1}).final,undefined,code)
-      assert.equal(speechReader(code)({results:[result(format(n)+'।')]}).final,n,code)
+      assert.deepEqual(read({results,resultIndex:results.length-1}).finals,[n],code+' '+word)
+      assert.deepEqual(read({results,resultIndex:results.length-1}).finals,[],code)
+      assert.deepEqual(speechReader(code)({results:[result(format(n)+'।')]}).finals,[n],code)
     }
   }
 })

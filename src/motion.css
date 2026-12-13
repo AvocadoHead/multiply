@@ -14,9 +14,18 @@
   .paper-stack {--board-scale:.97}
   .board-camera {--zoom:.018}
 }
-.play[data-rapid] .board-camera {
-  --answer-duration:.44s;
-  --zoom:.015;
+/* Answer locally. Avoid tweening the lens, paper masks and type on every word. */
+.play[data-rapid] .board-camera {--answer-duration:.25s;--peak:1.16}
+.play[data-rapid] .paper-stack :is(td,th span,.product,.mystery) {
+  filter:none;
+  transition:none;
+}
+.play[data-rapid] .paper-stack th .selected {font-size:1em;transform:scale(1.18)}
+.play[data-rapid] .paper-stack td.fresh .product {animation-name:quick-bloom}
+@keyframes quick-bloom {
+  0% {transform:scale(.94)}
+  40% {transform:scale(var(--peak))}
+  100% {transform:scale(1)}
 }
 @media (prefers-reduced-motion:no-preference) {
   .paper-stack.tilted .stock-plane {display:block}
@@ -108,13 +117,39 @@
 .study.inspecting[data-dragging] {cursor:grabbing}
 .study.inspecting :is(.stock-plane,table) {transition:none}
 .study.inspecting:not([data-dragging]) .board-camera {transition:transform .32s var(--ease)}
-.paper-stack.celebrate .product {
-  animation:board-glow 1.2s ease-in-out var(--delay) 1;
+/* The same distance delay carries the crest and its quieter echo from 1 × 1.
+   Only scattered squares catch a small glint at the crest. */
+@media (prefers-reduced-motion:no-preference) {
+  .paper-stack.celebrate .product {
+    animation:board-glow 2s ease-in-out var(--delay);
+  }
+  .celebrate :where(tr:nth-child(3n+1) td:nth-of-type(4n+1),
+                    tr:nth-child(3n+2) td:nth-of-type(4n+3))::after {
+    content:'';
+    position:absolute;
+    top:8%;
+    right:8%;
+    width:.54em;
+    height:.54em;
+    pointer-events:none;
+    background:var(--glow-ink);
+    clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%);
+    opacity:0;
+    animation:board-glint 2s ease-in-out var(--delay);
+  }
 }
 @keyframes board-glow {
-  42% {color:var(--glow-ink);text-shadow:var(--glow-shadow);transform:scale(1.075)}
+  16% {color:var(--glow-ink);text-shadow:var(--glow-shadow);transform:scale(1.12)}
+  39% {color:var(--ink);text-shadow:var(--imprint);transform:scale(1)}
+  58% {color:var(--glow-ink);text-shadow:var(--glow-shadow);transform:scale(1.065)}
+}
+@keyframes board-glint {
+  0%,36%,86%,100% {opacity:0;transform:scale(.3) rotate(-18deg)}
+  17% {opacity:.94;transform:scale(1) rotate(8deg)}
+  59% {opacity:.67;transform:scale(.8) rotate(14deg)}
 }
 .paper-stack[data-paused] .board-camera[data-focus],
 .paper-stack[data-paused] table,.paper-stack[data-paused] .stock-plane,
 .paper-stack[data-paused] td.fresh::before,
+.paper-stack[data-paused] td::after,
 .paper-stack[data-paused] td .product {animation-play-state:paused}

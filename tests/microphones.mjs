@@ -111,6 +111,26 @@ async function checkVoice(browser, url, mobile) {
       await page.locator(`.equation[data-a="${i + 2}"][data-b="1"]`).waitFor()
       await listening(true)
     }
+    // Android can deliver two finals and the next preview together. Neither
+    // a compositor frame nor the previous answer's animation should be needed.
+    const burst=await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      const slot=(transcript,isFinal=true)=>Object.assign([{transcript}],{isFinal})
+      mic.results.push(slot('שלוש'),slot('ארבע'))
+      const event={resultIndex:2,results:[...mic.results,slot('חמש',false)]}
+      mic.onresult(event)
+      mic.onresult(event)
+      const camera=document.querySelector('.board-camera')
+      return {
+        count:document.querySelector('.progress').dataset.count,
+        next:document.querySelector('.equation').dataset.a,
+        zoom:camera.hasAttribute('data-focus'),
+        blur:[...camera.querySelectorAll('td,.product')].some(el=>getComputedStyle(el).filter!=='none'),
+        animation:getComputedStyle(camera.querySelector('.fresh .product')).animationName
+      }
+    })
+    assert.deepEqual(burst,{count:'4',next:'5',zoom:false,blur:false,animation:'quick-bloom'})
+    await page.locator('.equation input[placeholder="5"]').waitFor()
     assert.deepEqual(await starts(), [expected])
     await page.evaluate(() => window.mockMic.current.onend())
     await page.waitForFunction(() => window.mockMic.starts.length > 1)
@@ -385,9 +405,24 @@ async function finishByVoice(browser,url) {
     await page.locator('.finished.celebrate').waitFor()
     assert.equal(await page.evaluate(()=>window.mockMic.current.aborted),true)
     assert.equal(await page.locator('html[data-theme=light] .product').count(),100)
+    const waves=await page.locator('.finished.celebrate').evaluate(board=>{
+      const cell=n=>board.querySelector('td[data-row="'+n+'"][data-col="'+n+'"]')
+      const wave=n=>cell(n).querySelector('.product').getAnimations().find(a=>a.animationName==='board-glow')
+      const timing=wave(10).effect.getTiming()
+      return {
+        start:wave(1).effect.getTiming().delay,
+        end:timing.delay+timing.duration,
+        peaks:wave(1).effect.getKeyframes().filter(f=>f.transform?.startsWith('scale(1.')).length,
+        sparkle:getComputedStyle(cell(1),'::after').animationName
+      }
+    })
+    assert.equal(waves.start,0)
+    assert.ok(waves.end>2900 && waves.end<3400)
+    assert.equal(waves.peaks,2)
+    assert.equal(waves.sparkle,'board-glint')
     assert.match(await page.locator('.summary h2').innerText(),/השלמת את הלוח[\s\S]*שניות/)
     if(process.env.SCREENSHOTS==='1') {
-      await page.waitForTimeout(940)
+      await page.waitForTimeout(1350)
       await page.screenshot({path:'.review/finished-hebrew.png'})
     }
     await page.locator('.celebrate').waitFor({state:'detached'})

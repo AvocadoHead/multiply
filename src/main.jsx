@@ -202,6 +202,7 @@ function App() {
     }
   })
   const handsFree=voice.listening && voice.settings?.continuous
+  const rapid=!study && !complete && (voice.listening || words || !!bloom)
   const {preview,confirm:playAnswer,previewConfirm}=useChime(sound,
     !study && !voice.listening && !dialog && !success && !complete,accumulated+elapsed,volume,answers)
   const [lightLabel,soundLabel,keyLabel]=toolNames[language] || toolNames.en
@@ -228,17 +229,17 @@ function App() {
       if(count===pairCount) setCelebrate(true)
       setAnswer('')
       setFeedback('')
-    },handsFree ? 465 : 950)
+    },950)
     return ()=>clearTimeout(id)
-  },[success,count,handsFree])
+  },[success,count])
   useEffect(()=>{
     if(!bloom) return
-    const id=setTimeout(()=>setBloom(null),460)
+    const id=setTimeout(()=>setBloom(null),280)
     return ()=>clearTimeout(id)
   },[bloom])
   useEffect(()=>{
     if(!celebrate) return
-    const id=setTimeout(()=>setCelebrate(false),2700)
+    const id=setTimeout(()=>setCelebrate(false),3400)
     return ()=>clearTimeout(id)
   },[celebrate])
 
@@ -247,31 +248,34 @@ function App() {
     const value=parseAnswer(raw,language)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
-    if(next!==game) {
-      playAnswer(next.times.length===pairCount)
-      if(next.times.length===1) countPractice('start')
-      if(next.times.length===pairCount) countPractice('finish')
-    }
-    // In hands-free play the next question is ready immediately, while the
-    // last pair is still growing. A late result cannot land in a locked input.
-    if(next!==game && spoken && handsFree && next.times.length<pairCount) {
-      setBloom(pair)
-      setAnswer('')
-      setFeedback('')
-      setGame(next)
+    if(next===game) {
+      setBloom(null)
+      if(value!=null) setAnswer(String(value))
+      setFeedback('wrong')
+      if(words) requestAnimationFrame(()=>input.current?.select())
       return
     }
-    setBloom(null)
-    if (value!=null) setAnswer(String(value))
-    setFeedback(next===game?'wrong':'right')
-    if(next!==game) {
-      if(next.times.length===pairCount) {
-        voice.stop()
-        setStats(recordFinish(next))
-      }
-      setGame(next)
+    const finished=next.times.length===pairCount
+    playAnswer(finished)
+    setGame(next)
+    if(next.times.length===1) countPractice('start')
+    if(finished) {
+      voice.stop()
+      setStats(recordFinish(next))
+      countPractice('finish')
     }
-    else if(words) requestAnimationFrame(()=>input.current?.select())
+    // Spoken and written words can arrive faster than the ink settles.
+    // Let the next question accept input while the solved pair lights up.
+    if(spoken || words) {
+      setBloom(finished ? null : pair)
+      if(finished) setCelebrate(true)
+      setAnswer('')
+      setFeedback('')
+    } else {
+      setBloom(null)
+      setAnswer(String(value))
+      setFeedback('right')
+    }
   }
   function press(key) {
     if (study || dialog || success || complete) return
@@ -444,8 +448,8 @@ function App() {
         </nav>
         {!study && <div className="hairline" style={{width:(100*count/pairCount)+'%'}}/>}
       </header>
-      <div className="play" data-rapid={handsFree || undefined}>
-        <Board {...{game,pair,format,tilted,celebrate,study,zoom}} onZoom={setZoom} onInspect={inspect}
+      <div className="play" data-rapid={rapid || undefined}>
+        <Board {...{game,pair,format,tilted,celebrate,study,zoom,rapid}} onZoom={setZoom} onInspect={inspect}
           fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
         {study ? <StudyTools {...{labels,zoom,setZoom,format,math,cell}}/> :
         complete ? <Summary {...{game,format,t,math,language,restart,stats,target}} showHistory={()=>open('history')}/> : <>

@@ -37,12 +37,13 @@ function readNumber(result,language,prefix) {
   return null
 }
 
-// One reader per recognition session. Keep only the last delivered slot.
-// Reading the last array entry alone misses a final followed by an interim.
+// A single event can deliver several answers and a preview of the next.
+// Keep the last delivered slot across events to skip replayed results.
 export function speechReader(language) {
   let last=-1, previous=''
   return ({results,resultIndex=0})=>{
-    let final, partial
+    const finals=[]
+    let partial
     for(let i=resultIndex;i<results.length;i++) {
       const item=results[i]
       const text=transcript(item?.[0]?.transcript)
@@ -53,10 +54,10 @@ export function speechReader(language) {
       }
       if(i===last && text===previous) continue
       if(i<last && results.length>last) continue
-      final=readNumber(item,language,i===last ? previous : '')
+      finals.push(readNumber(item,language,i===last ? previous : ''))
       previous=text
       last=i
     }
-    return {final,partial}
+    return {finals,partial}
   }
 }

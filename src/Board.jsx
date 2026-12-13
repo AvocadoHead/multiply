@@ -123,7 +123,7 @@ function useStudy(surface, study, zoom, onZoom, paused, onInspect) {
 
 // The surface responds to a pointer or a swipe, then settles over the new pair.
 // Use one focal band for the ink and keep the factors and current answer sharp.
-function useLens(surface, tilted, a, b, paused) {
+function useLens(surface, tilted, a, b, paused, steady) {
   useLayoutEffect(()=>{
     const sheet=surface.current
     const sync=()=>sheet.toggleAttribute('data-paused',paused || document.hidden)
@@ -165,7 +165,7 @@ function useLens(surface, tilted, a, b, paused) {
     }
     const rest=()=>aim(homeX,homeY, a ? 4.5+homeY*5.4 : 4.5)
     const move=event=>{
-      if(reduced.matches || sheet.hasAttribute('data-paused')) return
+      if(steady || reduced.matches || sheet.hasAttribute('data-paused')) return
       if(event.pointerType==='touch' && (!event.buttons || sheet.classList.contains('study'))) return
       const rect=sheet.getBoundingClientRect()
       const x=bound(2*(event.clientX-rect.left)/rect.width-1)
@@ -186,7 +186,7 @@ function useLens(surface, tilted, a, b, paused) {
     sheet.addEventListener('pointerup',release,options)
     reduced.addEventListener('change',change,options)
     return ()=>{controller.abort();observer.disconnect()}
-  },[surface,tilted,a,b])
+  },[surface,tilted,a,b,steady])
 }
 
 // The grid only needs to repaint when the square under inspection changes.
@@ -225,7 +225,7 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
 })
 
 const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, tilted, paused=false, celebrate=false,
-  study=false, zoom=1, onZoom, onInspect}) {
+  study=false, zoom=1, onZoom, onInspect, rapid=false}) {
   const inspecting=study && zoom>1
   const projected=tilted && !inspecting
   const [a,b] = (!study && pair) || []
@@ -233,21 +233,22 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const freshKey=fresh && keyOf(...fresh)
   // Include the left and bottom headings. Both cells share this midpoint,
   // including diagonal answers, where the midpoint is the cell itself.
-  const focus=fresh && (fresh[0]+fresh[1]+1)*50/(side+1)
+  const focus=!rapid && fresh && (fresh[0]+fresh[1]+1)*50/(side+1)
   // Keep the far edge's travel constant even when zooming at a corner.
-  const framing=fresh ? {
+  const framing=focus ? {
     transformOrigin:`${focus}% ${100-focus}%`,
     '--reach':50/Math.max(focus,100-focus)
   } : undefined
   const surface = useRef(null)
-  useLens(surface,projected,a,b,paused)
+  // Retain the slow drift, but keep a fixed focal plane between spoken answers.
+  useLens(surface,projected,rapid ? null : a,rapid ? null : b,paused,rapid)
   const [controls,inspected]=useStudy(surface,study,zoom,onZoom,paused,onInspect)
   const finished=!study && !pair
   const boardClass = ['paper-stack', projected && 'tilted', finished && 'finished', finished && celebrate && 'celebrate',
     study && 'study', inspecting && 'inspecting']
   return <div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}
     data-zoom={study ? zoom : undefined} aria-label={study ? title : undefined}>
-    <div className="board-camera" data-focus={freshKey} style={framing}>
+    <div className="board-camera" data-focus={rapid ? undefined : freshKey} style={framing}>
       <div className="stock-plane" aria-hidden="true"/>
       <Grid {...{study,game,format,title,a,b,freshKey,celebrate,inspected}}/>
     </div>

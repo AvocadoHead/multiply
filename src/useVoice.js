@@ -136,8 +136,8 @@ export function useVoice(language,onAnswer,onFailure) {
         }
         mic.onresult=event=>{
           if(!active() || error) return
-          const {final,partial:preview}=read(event)
-          if(final===undefined && preview===lastPreview) return
+          const {finals,partial:preview}=read(event)
+          if(!finals.length && preview===lastPreview) return
           lastPreview=preview
           ready()
           if(continuous) {
@@ -150,12 +150,16 @@ export function useVoice(language,onAnswer,onFailure) {
               else clearTimeout(job.timer)
             }
           }
-          if(final===undefined) return
+          if(!finals.length) return
           received=true
           job.failures=0
-          if(!continuous) stop()
-          if(final!=null) callbacks.current.onAnswer(String(final))
-          else callbacks.current.onFailure('speech')
+          for(const value of finals) {
+            // A previous answer in this batch can finish the board and stop capture.
+            if(!active()) break
+            if(!continuous) stop()
+            if(value!=null) callbacks.current.onAnswer(String(value))
+            else callbacks.current.onFailure('speech')
+          }
         }
         mic.onerror=event=>{
           if(!active()) return
