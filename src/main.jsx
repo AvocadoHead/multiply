@@ -4,6 +4,8 @@ import {flushSync} from 'react-dom'
 import {Globe2, Aperture, RotateCcw, CircleHelp, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
 import {BookOpen, Play, Minus, Plus, Scan, ChartNoAxesColumn, Flag, Trophy} from 'lucide-react'
 import {currentChallenge} from './History.jsx'
+import {openingGroup} from './Groups.jsx'
+import {countPractice} from './online.js'
 import {readHistory,recordFinish} from './history.js'
 import progressText from './locales/progress.js'
 import Clock, {Seconds} from './Clock.jsx'
@@ -138,7 +140,10 @@ function App() {
   const [stats,setStats]=useState(readHistory)
   const [target,setTarget]=useState(currentChallenge)
   useEffect(()=>{
-    const changed=()=>setTarget(currentChallenge())
+    const changed=()=>{
+      setTarget(currentChallenge())
+      if(openingGroup()) open('groups')
+    }
     window.addEventListener('hashchange',changed)
     return ()=>window.removeEventListener('hashchange',changed)
   },[])
@@ -152,7 +157,7 @@ function App() {
   })
   const [automatic,setAutomatic] = useState(deviceLanguage)
   const [tilted,setTilted] = useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches && storage.get("tilt")!=="false")
-  const [dialog,setDialog] = useState(()=>target && game.times.length<pairCount ? 'challenge' : null)
+  const [dialog,setDialog] = useState(()=>openingGroup() ? 'groups' : target && game.times.length<pairCount ? 'challenge' : null)
   const [theme,setTheme] = useState(()=>storage.get("theme")==="light" ? "light":"dark")
   const [sound,setSound] = useState(()=>{
     const saved=storage.get('sound')
@@ -242,7 +247,11 @@ function App() {
     const value=parseAnswer(raw,language)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
-    if(next!==game) playAnswer(next.times.length===pairCount)
+    if(next!==game) {
+      playAnswer(next.times.length===pairCount)
+      if(next.times.length===1) countPractice('start')
+      if(next.times.length===pairCount) countPractice('finish')
+    }
     // In hands-free play the next question is ready immediately, while the
     // last pair is still growing. A late result cannot land in a locked input.
     if(next!==game && spoken && handsFree && next.times.length<pairCount) {
@@ -332,6 +341,7 @@ function App() {
     setTheme(next)
   }
   function toggleStudy() {
+    if(!study) countPractice('study')
     voice.stop()
     setBloom(null)
     setCelebrate(false)
@@ -366,6 +376,10 @@ function App() {
     setClockOpen(false)
     setMicError(null)
     setDialog(kind)
+  }
+  function closeDialog() {
+    if(dialog==='groups' && location.hash.startsWith('#group=')) history.replaceState(null,'',location.pathname)
+    setDialog(null)
   }
   function startVoice(options) {
     setDialog(null)
@@ -484,8 +498,9 @@ function App() {
       </div>
     </main>
     {dialog && <Dialog {...{t,language,choice,automatic,select,format,restart,voiceCopy,copy}}
-      historyProps={{stats,setStats,target,dismissTarget}} settings={voice.settings} error={micError}
-      kind={dialog} consent={startVoice} close={()=>setDialog(null)}/>}
+      historyProps={{stats,setStats,target,dismissTarget,openGroups:()=>open('groups')}}
+      score={complete ? Math.round(accumulated) : null} settings={voice.settings} error={micError}
+      kind={dialog} consent={startVoice} close={closeDialog}/>}
   </>
 }
 

@@ -6,6 +6,7 @@ import { preview } from 'vite'
 import { checkMotion } from './motion.mjs'
 import { checkStudy } from './study.mjs'
 import { checkHistory } from './history-browser.mjs'
+import { checkGroups } from './groups-browser.mjs'
 import { checkMicrophones } from './microphones.mjs'
 import { locales } from '../src/i18n.js'
 
@@ -417,6 +418,7 @@ try {
     url = `http://127.0.0.1:${server.httpServer.address().port}/`
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
+  await checkGroups(browser, url)
   await checkHistory(browser, url)
   await checkStudy(browser, url)
   await checkMotion(browser, url)

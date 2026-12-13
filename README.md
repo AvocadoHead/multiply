@@ -17,7 +17,21 @@ Fill a 10 × 10 multiplication table in 55 turns. Type the product and press **E
 
 The small chart beside the pair count opens this browser's history. Finishing a board records the active time, day and three slowest pairs. The history shows the number of completed boards, total active practice time on those boards, a personal best, the latest five times and pairs to revisit from the last board. A reload does not create a result. The 30 most recent boards remain on the device along with the lifetime counters. Clearing history asks for confirmation and preserves the current board. People sharing a browser profile share these statistics.
 
-After finishing a board, choose **Copy challenge link** in the history panel. The URL fragment contains only the target duration in milliseconds. Opening it shows the target and keeps any existing progress. The goal is to match or beat the target in whole active seconds. Play stays untimed on screen. Challenges are informal and use the regular practice clock. No results are sent back to the sender. Use the × beside the target in history to leave the challenge.
+After finishing a board, choose **Copy challenge link** in the history panel. The URL fragment contains only the target duration in milliseconds. Opening it shows the target and keeps any existing progress. The goal is to match or beat the target in whole active seconds. Challenges are informal and use the regular practice clock. No results are sent back to the sender. Use the × beside the target in history to leave the challenge.
+
+## Groups and usage
+
+Open the pair counter and choose **Private group** to create a group and copy an invitation. The invitation is a bearer link. Anyone who receives it can choose to join, including someone it was forwarded to. Follow a link to see the invitation first. Players get a number after joining. Use **Share this result** after completing a board, then **Refresh** to see the latest standings. A leaderboard shows each player's fastest shared time. A device can report its own time, so use this for friendly practice. Up to 64 people can join a group.
+
+- Guest membership belongs to the browser profile. Anyone using that profile shares its permissions. Clearing browser data can lose access, including ownership. A player can leave to remove their result. The owner can delete the whole group. Groups close 30 days after creation and expired rows are purged on subsequent group creation.
+- The database stores per-group digests, a player number, best shared time and submission count. The game sends no voice recording, name, contacts, pair-level history or email to the group leaderboard. Invite links never contain the owner's device credential. Keep them private.
+- **Share anonymous usage counts** is a separate, optional checkbox in the history panel, initially off. When enabled, the first correct answer on a board, the last answer and opening study mode increment three separate daily counters. The event request includes just the event type, with no account token, group or player ID. Ordinary network requests still reach the hosting providers, which can process network metadata. This is a measure of opt-in activity. It cannot count unique visitors or match starts to finishes. The counters are approximate and can miss offline activity. No Google Analytics tag is installed.
+
+## Backend configuration
+
+Ordinary practice works without a backend. The optional features use a dedicated Supabase project. [Database installation](database/groups.sql) is for an empty project with the default public API schema. Keep the private schema outside the Data API. Row-level security is enabled and client roles have no table permissions. Two narrowly scoped RPCs validate requests through functions in the private schema. Use only a publishable key in the browser. The [30-day activity query](database/report.sql) is for the operator's private SQL editor. [Database checks](tests/groups.sql) run in a rollback transaction on an isolated PostgreSQL test instance with the Supabase roles and auth.uid() available.
+
+The Google button is disabled in the default build. To enable it, configure the [Google provider](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) in Supabase, register the project callback with Google, allow the exact canonical game URL in Auth settings and set `VITE_GOOGLE_LOGIN=true` when building. Keep OAuth secrets exclusively in the provider settings. The optional sign-in uses PKCE, keeps the session in the current browser tab and requests no Gmail scopes. An account can rejoin through the original invitation on another device. Guest scores stay separate. Practice history stays local.
 
 ## Languages and voice
 
@@ -51,6 +65,6 @@ The unit suite checks 100 shuffled boards, Unicode input, all 13,433 dictionary 
 
 ## Publishing
 
-Vite builds a self-contained static site to `docs/`. GitHub Pages serves that directory from `main`. Rebuild it after a source change and review the generated diff alongside the source. No backend, database, remote fonts, API keys or analytics are required.
+Vite builds the static site to `docs/`. GitHub Pages serves that directory from `main`. Rebuild it after a source change and review the generated diff alongside the source. The browser suite simulates group membership, consent, counter delivery failures and private score sharing. Authentication tests use simulated provider responses.
 
 The [time-zone map](scripts/zones.mjs) is generated from the public-domain IANA zone table. The [number generator](scripts/numbers.py) uses macOS ICU spellings and additional language-specific rules. Prebuilt data is included. Third-party library and font notices are in [public](public/).

@@ -446,3 +446,24 @@ input[type=range]::-moz-range-thumb {border:0;background:var(--signal);width:14p
   .count-button .progress {gap:5px}
   .count-button svg {height:13px;width:13px}
 }
+
+/* Group sharing and the usage counter are separate opt-ins. */
+.online-options {margin-top:14px;border-top:1px solid var(--hair);padding-top:5px}
+.online-options label {display:flex;align-items:flex-start;gap:9px;text-align:start;margin:10px 0;cursor:pointer}
+.online-options input {accent-color:var(--signal);width:17px;height:17px;margin:2px 0;flex:none}
+.online-options small {margin-top:2px;line-height:1.35}
+.groups {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:center;font-size:15px;overflow-wrap:anywhere}
+.groups p {color:var(--quiet);text-align:start;margin-bottom:14px}
+.groups p[role=alert] {color:var(--signal);text-align:center}
+.groups small {display:block;color:var(--muted);margin:6px 0}
+.groups select,.groups input[readonly] {width:100%;font:inherit;background:var(--stock);color:var(--ink);padding:9px 4px;border:1px solid var(--hair);border-radius:4px}
+.groups button {min-height:44px;max-width:100%}
+.groups button:disabled {opacity:.62}
+.groups .primary,.group-exit,.groups [data-action=google] {display:flex;margin:auto}
+.groups button[data-action=share-score] {flex-wrap:wrap;gap:6px 12px}
+.group-row,.groups li {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.groups ol {list-style:none;margin:2px 0 10px;padding:0;border-top:1px solid var(--hair);max-height:26svh;overflow:auto;scrollbar-width:thin}
+.groups li {font-variant-numeric:tabular-nums;border-bottom:1px solid var(--hair);font-size:18px;padding:10px 5px}
+.groups li svg {margin-inline-start:auto;color:var(--signal)}
+.groups li[aria-current=true] {color:var(--signal);background:var(--wash)}
+.group-exit {font-size:14px;color:var(--muted)}

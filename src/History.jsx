@@ -2,6 +2,7 @@ import React, {useState} from 'react'
 import {Check, Copy, Flag, Trash2, Trophy, X} from 'lucide-react'
 import {duration} from './game.js'
 import {Seconds} from './Clock.jsx'
+import {OnlineOptions} from './Groups.jsx'
 import {clearHistory} from './history.js'
 import progress from './locales/progress.js'
 
@@ -30,7 +31,7 @@ function Share({best,label}) {
   </>
 }
 
-export default function History({language,format,t,stats,setStats,target,dismissTarget}) {
+export default function History({language,format,t,stats,setStats,target,dismissTarget,openGroups}) {
   const [confirm,setConfirm]=useState(false)
   const [device,completed,record,recent,pairs,clear,share,goal]=progress[language] || progress.en
   const {count,best,total}=stats
@@ -69,5 +70,6 @@ export default function History({language,format,t,stats,setStats,target,dismiss
       </button>}
     </>}
     <small>{device}</small>
+    <OnlineOptions {...{language,openGroups}}/>
   </div>
 }

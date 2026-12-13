@@ -4,6 +4,7 @@ import { locales, detect, translations, isRtl, displayName, numberPrinter, trans
 import { digits } from '../src/game.js'
 import study from '../src/locales/study.js'
 import progress from '../src/locales/progress.js'
+import groups from '../src/locales/groups.js'
 
 test('locale matching recognizes region, script and preference', () => {
   for (const [pref, expected] of [
@@ -27,6 +28,8 @@ test('every translation is complete and every local number round-trips', () => {
     assert.equal(study[code].length,8,code)
     assert.ok(study[code].every(text=>typeof text==='string' && text.trim()),code)
     assert.equal(progress[code].length,8,code)
+    assert.equal(groups[code].length,18,code)
+    assert.ok(groups[code].every(text=>typeof text==='string' && text.trim()),code)
     assert.ok(progress[code].every(text=>typeof text==='string' && text.trim()),code)
     assert.equal(translations[code].length,22,code)
     assert.ok(translations[code].every(t=>typeof t === 'string' && t.trim()), code)

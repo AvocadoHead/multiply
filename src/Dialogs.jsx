@@ -3,6 +3,8 @@ import {Check, Flag, MonitorSmartphone, Play, RotateCcw, Search, X} from 'lucide
 import {Seconds} from './Clock.jsx'
 import Microphone from './Microphone.jsx'
 import History from './History.jsx'
+import Groups from './Groups.jsx'
+import groups from './locales/groups.js'
 import progress from './locales/progress.js'
 import {autoName, locales, displayName, isRtl} from './i18n.js'
 
@@ -41,7 +43,7 @@ function LanguageMenu({language, choice, automatic, select, t}) {
   </>
 }
 
-export default function Dialog({kind, close, restart, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps}) {
+export default function Dialog({kind, close, restart, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps,score}) {
   const ref = useRef(null)
   useEffect(()=>{
     const node = ref.current
@@ -53,7 +55,8 @@ export default function Dialog({kind, close, restart, format, t, language, choic
     onClick={e=>{if(e.target === e.currentTarget) close()}}>
     <div className="dialog-content">
       <header>
-        <h2 id="dialog-heading">{kind==='challenge' ? (progress[language] || progress.en)[7] :
+        <h2 id="dialog-heading">{kind==='groups' ? (groups[language] || groups.en)[0] :
+          kind==='challenge' ? (progress[language] || progress.en)[7] :
           kind==='history' ? (progress[language] || progress.en)[2] :
           kind==='mic' ? voiceCopy[0] : kind==='restart' ? (math ? '↻ ?' : t.confirm) : t[kind]}</h2>
         <button className="tool" aria-label={t.close} onClick={close}><X/></button>
@@ -65,6 +68,7 @@ export default function Dialog({kind, close, restart, format, t, language, choic
         </button>
       </div>}
       {kind==='history' && <History {...{language,format,t}} {...historyProps}/>}
+      {kind==='groups' && <Groups {...{language,format,t,score}}/>}
       {kind==='language' && <LanguageMenu {...{language,choice,automatic,select,t}}/>}
       {kind==='mic' && <Microphone {...{voiceCopy,copy,settings,error,t,close,consent,language}}/>}
       {kind==='help' && <div className="how">
