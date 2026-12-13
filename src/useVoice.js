@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {speechLanguages, speechReader} from './speech.js'
 
 // The optional start(track) overload has no feature flag. Calling start() to
 // probe for it could open an unintended microphone on default-only browsers.
@@ -16,12 +17,30 @@ export function release(stream) {
   stream?.getTracks().forEach(track=>track.stop())
 }
 
-const permissionError = code => ['not-allowed','service-not-allowed','NotAllowedError','SecurityError'].includes(code)
-export const failureType = code => permissionError(code) ? 'denied' : 'input'
+export function failureType(code) {
+  if(code==='service-not-allowed') return 'service'
+  if(code==='language-not-supported') return 'language'
+  if(['not-allowed','NotAllowedError','SecurityError'].includes(code)) return 'denied'
+  return 'input'
+}
 
-export function useVoice(language, onAnswer, onFailure) {
-  const [listening,setListening] = useState(false)
-  const [settings,setSettings] = useState(null)
+// Detach first. A recognizer may still deliver a queued end/error after abort.
+function retire(job,abort=true) {
+  clearTimeout(job.timer)
+  const mic=job.mic
+  job.mic=null
+  if(!mic) return
+  mic.onresult=mic.onerror=mic.onend=mic.onstart=mic.onspeechstart=mic.onaudioend=null
+  if(abort) {
+    try {mic.abort()} catch { /* Already ended. */ }
+  }
+}
+
+export function useVoice(language,onAnswer,onFailure) {
+  const [listening,setListening]=useState(false)
+  const [settings,setSettings]=useState(null)
+  const [partial,setPartial]=useState(null)
+  const [recovering,setRecovering]=useState(false)
   const current=useRef(null)
   const callbacks=useRef(null)
   useLayoutEffect(()=>{callbacks.current={onAnswer,onFailure}})
@@ -30,13 +49,10 @@ export function useVoice(language, onAnswer, onFailure) {
     const job=current.current
     if(!job) return
     current.current=null
-    clearTimeout(job.timer)
-    const mic=job.mic
-    if(mic) {
-      mic.onresult=mic.onerror=mic.onend=null
-      try {mic.abort()} catch { /* Already ended. */ }
-    }
+    retire(job)
     release(job.stream)
+    setPartial(null)
+    setRecovering(false)
     setListening(false)
   },[])
 
@@ -51,12 +67,11 @@ export function useVoice(language, onAnswer, onFailure) {
     }
   },[language,stop])
 
-  // Only the microphone button or the disclosure's confirmation starts a job.
-  // A job owns its stream, and any short gaps between browser recognition sessions.
   async function start(options=settings) {
     if(!Recognition || current.current || document.hidden || !options) return
     const {deviceId,continuous}=options
-    const job={rapidEnds:0}
+    const languages=speechLanguages(language,navigator.languages || [navigator.language])
+    const job={failures:0,locale:0,started:false}
     current.current=job
     setSettings(options)
     setListening(true)
@@ -72,42 +87,81 @@ export function useVoice(language, onAnswer, onFailure) {
       try {
         const mic=new Recognition()
         job.mic=mic
-        const tag=language==='math' ? navigator.language : language
-        const locale=new Intl.Locale(tag)
-        mic.lang=tag==='pt' ? 'pt-BR' : locale.language+'-'+locale.maximize().region
+        mic.lang=languages[job.locale]
         mic.continuous=continuous
-        mic.interimResults=false
-        mic.maxAlternatives=1
-        let consumed=0
+        mic.interimResults=continuous
+        mic.maxAlternatives=3
+        const read=speechReader(language==='math' ? mic.lang : language)
+        const active=()=>current.current===job && job.mic===mic
+        let error,received=false,lastPreview
+        // There is only one timer: idle detection, waiting for a final or
+        // waiting for a replacement session. Never race two restarts.
+        function arm(ms,fn) {
+          clearTimeout(job.timer)
+          job.timer=setTimeout(()=>{if(active()) fn()},ms)
+        }
+        function renew(ended=false) {
+          if(!active()) return
+          if(document.hidden) return stop()
+          const languageRetry=error==='language-not-supported' && job.locale+1<languages.length
+          if(languageRetry) job.locale++
+          else if(!continuous) return fail('speech')
+          else if(error==='language-not-supported') return fail('language')
+          else if((error && error!=='no-speech') || (!received && performance.now()-started<1500)) job.failures++
+          else job.failures=0
+          if(job.failures>=4) return fail(error==='audio-capture' ? 'input' : 'speech')
+          retire(job,!ended)
+          setPartial(null)
+          setRecovering(true)
+          job.timer=setTimeout(listen,job.failures ? 350*2**(job.failures-1) : 120)
+        }
+        function ready() {
+          if(!active() || error) return
+          job.started=true
+          setRecovering(false)
+          if(continuous) arm(14000,()=>renew())
+        }
+        mic.onstart=mic.onspeechstart=ready
         mic.onresult=event=>{
-          if(current.current!==job || job.mic!==mic) return
-          // Continuous results include earlier turns. Submit one new final only.
-          const index=event.results.length-1
-          const result=event.results[index]
-          if(index<Math.max(consumed,event.resultIndex || 0) || !result || result.isFinal===false) return
-          consumed=index+1
-          job.rapidEnds=0
-          const text=result[0]?.transcript?.trim().replace(/[.!?。！？؟]+$/u,'')
+          if(!active() || error) return
+          const {final,partial:preview}=read(event)
+          if(final===undefined && preview===lastPreview) return
+          lastPreview=preview
+          ready()
+          if(continuous) {
+            setPartial(preview ?? null)
+            // Give feedback immediately but never score a half-spoken number.
+            // If a provisional result stalls, ask the engine to finish it.
+            if(preview!==undefined) arm(1800,()=>{
+              arm(2200,()=>renew())
+              try {mic.stop()} catch {renew()}
+            })
+          }
+          if(final===undefined) return
+          received=true
+          job.failures=0
           if(!continuous) stop()
-          if(text) callbacks.current.onAnswer(text)
+          if(final!=null) callbacks.current.onAnswer(String(final))
           else callbacks.current.onFailure('speech')
         }
         mic.onerror=event=>{
-          if(continuous && event.error==='no-speech') return // onend renews the session
-          const code=event.error
-          fail(permissionError(code) || code==='audio-capture' ? failureType(code) : 'speech')
+          if(!active()) return
+          error=event.error
+          if(error==='language-not-supported') {
+            if(job.locale+1>=languages.length) return fail('language')
+          } else if(!continuous || !(['aborted','network','no-speech'].includes(error) ||
+              (error==='audio-capture' && job.started))) {
+            return fail(['audio-capture','service-not-allowed','not-allowed'].includes(error) ? failureType(error) : 'speech')
+          }
+          // A few mobile engines never send end after silence or a network error.
+          arm(220,()=>renew())
         }
-        mic.onend=()=>{
-          if(current.current!==job || job.mic!==mic) return
-          job.mic=null
-          if(!continuous) return fail('speech')
-          // Android may end even a continuous session after a single utterance.
-          // Bound rapid empty endings so a broken service cannot spin indefinitely.
-          job.rapidEnds=!consumed && performance.now()-started<1500 ? job.rapidEnds+1 : 0
-          if(job.rapidEnds>=3) return fail('speech')
-          job.timer=setTimeout(listen,job.rapidEnds ? 750 : 240)
+        mic.onend=()=>renew(true)
+        mic.onaudioend=()=>{
+          if(active() && continuous && !error) arm(1800,()=>renew())
         }
-        if(!continuous) job.timer=setTimeout(()=>fail('speech'),10000)
+        // Do not keep reopening an unanswered permission request.
+        arm(continuous ? 14000 : 10000,()=>continuous && job.started ? renew() : fail('speech'))
         if(job.stream) mic.start(job.stream.getAudioTracks()[0])
         else mic.start()
       } catch(error) { fail(failureType(error.name)) }
@@ -125,5 +179,5 @@ export function useVoice(language, onAnswer, onFailure) {
     }
     listen()
   }
-  return {available:Boolean(Recognition),listening,settings,start,stop}
+  return {available:Boolean(Recognition),listening,settings,partial,recovering,start,stop}
 }

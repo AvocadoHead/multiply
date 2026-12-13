@@ -110,6 +110,11 @@ export default function Microphone({voiceCopy, copy, consent, settings, error, t
     </button>}
     {!canSelect && <p className="mic-notice">{copy[8]}</p>}
     {failure && <p role="alert">{failure==='denied' ? copy[7] :
+      failure==='service' ? (language==='he' ? 'הדפדפן לא מאפשר להשתמש בשירות זיהוי הדיבור. אפשר להקליד תשובה.' :
+        language==='en' ? 'The browser blocked the speech service. You can still type answers.' : voiceCopy[3]) :
+      failure==='language' ? (language==='he' ? 'שירות זיהוי הדיבור לא תומך בשפה שנבחרה. אפשר להקליד או להחליף שפה.' :
+        language==='en' ? 'Speech recognition is unavailable in this language. Type an answer or switch languages.' :
+        t.language+' · '+voiceCopy[3]) :
       language==='he' ? 'לא התקבל שמע. בדקו שהמיקרופון מחובר ונסו לבחור מקור קלט אחר.' :
       language==='en' ? 'No audio input. Check the connection or try another microphone.' :
       copy[3]+' · '+voiceCopy[3]}</p>}

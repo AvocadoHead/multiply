@@ -74,8 +74,9 @@ function useLens(surface, tilted, a, b, paused) {
   },[surface,tilted,a,b])
 }
 
-const Board = memo(function Board({game, pair, success, format, title, tilted, paused=false, celebrate=false}) {
+const Board = memo(function Board({game, pair, fresh, format, title, tilted, paused=false, celebrate=false}) {
   const [a,b] = pair || []
+  const freshKey=fresh && keyOf(...fresh)
   const surface = useRef(null)
   useLens(surface,tilted,a,b,paused)
   const solved = new Set(game.deck.slice(0,game.times.length).map(p=>keyOf(...p)))
@@ -94,7 +95,7 @@ const Board = memo(function Board({game, pair, success, format, title, tilted, p
             r===a && c<=b ? 'across':'',
             c===b && r<=a ? 'up':'',
             primary ? 'target' : mirror ? 'mirror' : '',
-            success && (primary || mirror) ? 'fresh':''
+            freshKey===keyOf(r,c) ? 'fresh':''
           ].join(' ')
           const wave = celebrate ? {'--delay':Math.round(Math.hypot(r-1,c-1)*92)+'ms'} : undefined
           return <td key={c} data-row={r} data-col={c} className={classes} data-filled={filled} style={wave}>

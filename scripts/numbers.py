@@ -5,6 +5,9 @@ import json
 import subprocess
 from pathlib import Path
 
+from additional_numbers import additional
+from indic_numbers import indic
+
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = subprocess.check_output(
     ["node", "-e", "import('./src/i18n.js').then(m=>console.log(m.locales.join(' ')))"],
@@ -182,11 +185,13 @@ for i in range(30, 100):
 for i in range(11, 100):
     manual['haw'][i] = manual['haw'][i].replace('kūmāʻe', 'kūmā')
 
+manual.update(additional)
+manual.update(indic)
 table = {}
 for tag in LOCALES:
     words = manual.get(tag) or spellout(tag)
     if words is None:
-        continue
+        raise RuntimeError(f'Missing spell-out data for {tag}')
     assert len(words) == len(set(words)) == 101 and all(words), tag
     assert tag == 'en' or words[42] != 'forty-two', tag
     table[tag] = words
@@ -194,4 +199,3 @@ for tag in LOCALES:
 rows = [f'  "{key}":' + json.dumps(words, ensure_ascii=False, separators=(',', ':')) for key, words in table.items()]
 (ROOT / 'src/locales/numbers.json').write_text('{\n' + ',\n'.join(rows) + '\n}\n', encoding='utf-8')
 print(f'Generated {len(table)} of {len(LOCALES)} locales ({len(manual)} hand-built)')
-print('No spell-out:', ' '.join(tag for tag in LOCALES if tag not in table))

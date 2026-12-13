@@ -365,3 +365,5 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .entry .tool[data-action=input] {min-width:24px}
   .entry .tool[data-action=mic] {min-width:30px}
 }
+.equation input::placeholder {color:var(--quiet);opacity:.76}
+.feedback .reconnecting {color:var(--muted)}

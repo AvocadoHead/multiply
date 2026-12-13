@@ -121,6 +121,7 @@ function App() {
   const [words,setWords] = useState(false)
   const [answer,setAnswer] = useState('')
   const [feedback,setFeedback] = useState('')
+  const [bloom,setBloom] = useState(null)
   const language = choice==='auto' ? automatic : choice
   const math=language==='math'
   const t=useMemo(()=>getText(language),[language])
@@ -132,7 +133,7 @@ function App() {
   const accumulated=total(game.times)
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
-  const voice = useVoice(language,raw=>submit(raw,true),reason=>{
+  const voice = useVoice(language,raw=>flushSync(()=>submit(raw,true)),reason=>{
     if(reason==='speech') {
       if(!success && !complete) setFeedback('speech')
     } else {
@@ -170,6 +171,11 @@ function App() {
     return ()=>clearTimeout(id)
   },[success,count,handsFree])
   useEffect(()=>{
+    if(!bloom) return
+    const id=setTimeout(()=>setBloom(null),460)
+    return ()=>clearTimeout(id)
+  },[bloom])
+  useEffect(()=>{
     if(!celebrate) return
     const id=setTimeout(()=>setCelebrate(false),2700)
     return ()=>clearTimeout(id)
@@ -180,6 +186,16 @@ function App() {
     const value=parseAnswer(raw,language)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
+    // In hands-free play the next question is ready immediately, while the
+    // last pair is still growing. A late result cannot land in a locked input.
+    if(next!==game && spoken && handsFree && next.times.length<pairCount) {
+      setBloom(pair)
+      setAnswer('')
+      setFeedback('')
+      setGame(next)
+      return
+    }
+    setBloom(null)
     if (value!=null) setAnswer(String(value))
     setFeedback(next===game?'wrong':'right')
     if(next!==game) {
@@ -231,6 +247,7 @@ function App() {
     setDialog(null)
     setFeedback('')
     setAnswer('')
+    setBloom(null)
     setGame(newBoard())
     setWords(false)
   }
@@ -312,7 +329,7 @@ function App() {
         <div className="hairline" style={{width:(100*count/pairCount)+'%'}}/>
       </header>
       <div className="play" data-rapid={handsFree || undefined}>
-        <Board {...{game,pair,success,format,tilted,celebrate}} paused={!!dialog || clockOpen} title={t.title}/>
+        <Board {...{game,pair,format,tilted,celebrate}} fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
         {complete ? <Summary {...{game,format,t,math,language,restart}}/> : <>
           <div className={'entry '+feedback}>
             <div className="input-tools">
@@ -331,7 +348,8 @@ function App() {
                 aria-label={t.answer+' '+format(pair[0])+' × '+format(pair[1])+' = ?'} aria-invalid={wrong} readOnly={success}
                 onFocus={e=>e.target.select()}
                 onClick={()=>voice.stop()}
-                value={answer.replace(/[0-9]/g,d=>format(Number(d)))}
+                placeholder={voice.partial!=null ? format(voice.partial) : ''}
+                value={(voice.partial!=null ? '' : answer).replace(/[0-9]/g,d=>format(Number(d)))}
                 onChange={event=>{
                   voice.stop()
                   const text=event.target.value
@@ -349,7 +367,11 @@ function App() {
               </Tool>
             </div>
             <div className={'feedback '+feedback} role="status">
-              {voice.listening && !feedback ? (handsFree ? copy[9] : voiceCopy[2]) : feedback==='speech' ? voiceCopy[3] :
+              {voice.recovering ? <span className="reconnecting">{voiceCopy[2]}</span> :
+                voice.listening && voice.partial!=null ? voiceCopy[2] :
+                voice.listening && feedback==='speech' ? t.retry :
+                voice.listening && !feedback ? (handsFree ? copy[9] : voiceCopy[2]) :
+                feedback==='speech' ? voiceCopy[3] :
                 feedback && <>{wrong?<X size={14}/>:<Check size={14}/>}{!math && (wrong?t.retry:t.correct)}</>}
             </div>
           </div>
