@@ -1,15 +1,37 @@
-/* Animate rotate independently so transform still eases toward the pointer.
-   Keep the paper's phase in sync through a dark/light switch. */
+/* Keep pointer perspective, the slow float and the answer zoom independent.
+   The paper stays in phase with the grid across theme changes. */
+.board-camera {
+  position:absolute;
+  inset:0;
+  isolation:isolate;
+  --answer-duration:.9s;
+  --zoom:.043;
+}
+@media (max-width:800px), (max-aspect-ratio:1/1) {
+  .board-camera {--zoom:.03}
+}
+@media (max-height:510px) and (orientation:landscape) {
+  .board-camera {--zoom:.018}
+}
+.play[data-rapid] .board-camera {
+  --answer-duration:.44s;
+  --zoom:.015;
+}
 @media (prefers-reduced-motion:no-preference) {
   .paper-stack.tilted .stock-plane {display:block}
   [data-theme=dark] .paper-stack.tilted .stock-plane {visibility:hidden}
-  .tilted table,.tilted .stock-plane {animation:board-drift 24s ease-in-out infinite}
+  .tilted table,.tilted .stock-plane {animation:board-drift 22s ease-in-out -2.75s infinite}
+  .tilted .board-camera[data-focus] {animation:pair-zoom var(--answer-duration) ease-in-out}
 }
 @keyframes board-drift {
-  0%,100% {rotate:0deg}
-  26% {rotate:1 1.2 .4 1.5deg}
-  51% {rotate:-.8 1 .3 .65deg}
-  76% {rotate:1 1.2 .4 -1.4deg}
+  0%,100% {translate:-.3% .95%;rotate:-.45 1 .26 1.2deg}
+  25% {translate:.15% -1.35%;rotate:1 1.15 .34 2.75deg}
+  50% {translate:.32% 1.18%;rotate:1 -.65 -.2 1.45deg}
+  75% {translate:-.18% -1.15%;rotate:1 1.15 .34 -2.55deg}
+}
+@keyframes pair-zoom {
+  0%,100% {transform:scale(1)}
+  41% {transform:scale(calc(1 + var(--zoom) * var(--reach)))}
 }
 
 .paper-stack {
@@ -21,12 +43,12 @@
   --glow-shadow:0 0 .12em #fff,0 0 .32em #fffbea,0 0 .6em #ffc44dbc;
 }
 .paper-stack td.fresh .product {
-  animation:answer-bloom .9s ease-in-out both;
+  animation:answer-bloom var(--answer-duration) ease-in-out both;
 }
 .fresh[data-row="10"][data-col="10"] {--peak:1.18}
 @keyframes answer-bloom {
-  from {opacity:.45;transform:scale(.68)}
-  40% {opacity:1;transform:scale(var(--peak,1.36));text-shadow:var(--glow-shadow)}
+  from {opacity:.5;transform:scale(.8)}
+  40% {opacity:1;transform:scale(var(--peak,1.32));text-shadow:var(--glow-shadow)}
   to {transform:scale(1)}
 }
 
@@ -40,5 +62,6 @@
 @keyframes board-glow {
   42% {color:var(--glow-ink);text-shadow:var(--glow-shadow);transform:scale(1.075)}
 }
+.paper-stack[data-paused] .board-camera[data-focus],
 .paper-stack[data-paused] table,.paper-stack[data-paused] .stock-plane,
 .paper-stack[data-paused] td .product {animation-play-state:paused}

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { checkMotion } from './motion.mjs'
 import { checkMicrophones } from './microphones.mjs'
 import { locales } from '../src/i18n.js'
 
@@ -414,6 +415,7 @@ try {
     url = `http://127.0.0.1:${server.httpServer.address().port}/`
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
+  await checkMotion(browser, url)
   await checkMicrophones(browser, url)
   await play(browser, url, 390, 844, 'he-IL')
   await play(browser, url, 320, 640, 'en-US', true)

@@ -81,8 +81,8 @@ nav {gap:3px;flex-shrink:0}
 .play {
   --keys:0px;
   --entry:clamp(80px,12svh,118px);
-  --air:clamp(12px,3.3svh,44px);
-  --board:max(234px,min(92vw,100svh - var(--head) - var(--entry) - var(--keys) - 2 * var(--air),830px));
+  --air:clamp(14px,3.3svh,44px);
+  --board:max(234px,min(92vw,100svh - var(--head) - var(--entry) - var(--keys) - 2 * var(--air),885px));
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   min-height:calc(100svh - var(--head));padding:var(--air) 0;
 }
@@ -91,7 +91,7 @@ nav {gap:3px;flex-shrink:0}
   width:var(--board);height:var(--board);container-type:inline-size;
   touch-action:pan-y pinch-zoom;user-select:none;
 }
-.paper-stack::before {
+.board-camera::before {
   content:'';position:absolute;inset:-8% -6%;z-index:-1;pointer-events:none;
   background:radial-gradient(ellipse at var(--lamp-x,50%) var(--lamp-y,42%),var(--shine),transparent 65%);
 }
@@ -119,10 +119,10 @@ th .selected,.mystery,.fresh .product {color:var(--signal);text-shadow:var(--lit
 th .selected {font-size:1.22em}
 .corner {color:var(--signal);font-size:1.1em;font-weight:350}
 .product,.mystery,th span {display:inline-block;transition:filter .53s var(--ease),color .45s,font-size .45s}
-.product {font-weight:400;font-size:.95em;letter-spacing:-.035em}
+.product {font-weight:450;font-size:1em;letter-spacing:-.035em}
 td[data-row="10"][data-col="10"] .product {font-size:.81em}
 .tilted tbody th span:not(.selected),.tilted td:not(.fresh) .product {
-  filter:blur(var(--softness,0px))
+  filter:blur(calc(var(--softness,0px) * .76))
 }
 .tilted td:not(.target,.across,.up,.mirror,.fresh) {
   filter:blur(calc(var(--softness,0px) * .56));
@@ -210,7 +210,7 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .entry .tool {display:none}
   .equation {font-size:clamp(32px,4.9svh,46px)}
   .feedback {bottom:4px}
-  .paper-stack::before {inset:-8% -3%}
+  .board-camera::before {inset:-8% -3%}
   table {font-size:4.4cqw}
 }
 @media(max-width:550px) {
@@ -220,7 +220,7 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .tool,.tool[data-action=language] {min-width:clamp(34px,10.1vw,44px)}
   h1 {font-size:16px}
   h1.long {font-size:13px}
-  .play {--air:clamp(6px,2svh,20px)}
+  .play {--air:clamp(8px,2.6svh,20px)}
 }
 @media(max-width:375px) {
   .masthead {padding-inline:2vw}
@@ -236,7 +236,7 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
 @media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
   :root {--head:46px}
   .play,.show-keys .play {
-    --keys:110px;--entry:80px;--air:5px;--board:min(47vw,100svh - var(--head) - 12px);
+    --keys:110px;--entry:80px;--air:5px;--board:min(47vw,100svh - var(--head) - 26px);
     display:grid;direction:ltr;grid-template-columns:var(--board) min(46vw,380px);
     grid-template-rows:auto auto;column-gap:2vw;align-content:center
   }
@@ -310,7 +310,6 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .word-mode .entry {width:100%}
 }
 
-.play[data-rapid] .paper-stack td.fresh .product {animation-duration:.44s}
 /* The dial is the only time indication during regular play. */
 .clock {display:flex}
 .clock .tool[aria-expanded=true] {color:var(--signal)}
