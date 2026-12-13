@@ -1,5 +1,6 @@
 import React, {memo, useLayoutEffect, useRef} from 'react'
 import {keyOf, side} from './game.js'
+import './motion.css'
 
 const range = Array.from({length:side}, (_,i)=>i+1)
 const rows = [...range].reverse()
@@ -7,7 +8,15 @@ const bound = value => Math.max(-1, Math.min(1, value))
 
 // The surface responds to a pointer or a swipe, then settles over the new pair.
 // Use one focal band for the ink and keep the factors and current answer sharp.
-function useLens(surface, tilted, a, b) {
+function useLens(surface, tilted, a, b, paused) {
+  useLayoutEffect(()=>{
+    const sheet=surface.current
+    const sync=()=>sheet.toggleAttribute('data-paused',paused || document.hidden)
+    sync()
+    document.addEventListener('visibilitychange',sync)
+    return ()=>document.removeEventListener('visibilitychange',sync)
+  },[surface,paused])
+
   useLayoutEffect(()=>{
     const sheet=surface.current
     const table=sheet.querySelector('table')
@@ -41,7 +50,7 @@ function useLens(surface, tilted, a, b) {
     }
     const rest=()=>aim(homeX,homeY, a ? 4.5+homeY*5.4 : 4.5)
     const move=event=>{
-      if(reduced.matches) return
+      if(reduced.matches || sheet.hasAttribute('data-paused')) return
       if(event.pointerType==='touch' && !event.buttons) return
       const rect=sheet.getBoundingClientRect()
       const x=bound(2*(event.clientX-rect.left)/rect.width-1)
@@ -65,13 +74,14 @@ function useLens(surface, tilted, a, b) {
   },[surface,tilted,a,b])
 }
 
-const Board = memo(function Board({game, pair, success, format, title, tilted}) {
+const Board = memo(function Board({game, pair, success, format, title, tilted, paused=false, celebrate=false}) {
   const [a,b] = pair || []
   const surface = useRef(null)
-  useLens(surface,tilted,a,b)
+  useLens(surface,tilted,a,b,paused)
   const solved = new Set(game.deck.slice(0,game.times.length).map(p=>keyOf(...p)))
   const heading = (n,selected) => <span className={selected ? 'selected' : ''}>{format(n)}</span>
-  return <div ref={surface} className={'paper-stack' + (tilted ? ' tilted' : '')}>
+  const boardClass = ['paper-stack', tilted && 'tilted', !pair && 'finished', !pair && celebrate && 'celebrate']
+  return <div ref={surface} className={boardClass.filter(Boolean).join(' ')}>
     <div className="stock-plane" aria-hidden="true"/>
     <table aria-label={title} dir="ltr">
       <tbody>{rows.map(r=><tr key={r}>
@@ -86,7 +96,8 @@ const Board = memo(function Board({game, pair, success, format, title, tilted}) 
             primary ? 'target' : mirror ? 'mirror' : '',
             success && (primary || mirror) ? 'fresh':''
           ].join(' ')
-          return <td key={c} data-row={r} data-col={c} className={classes} data-filled={filled}>
+          const wave = celebrate ? {'--delay':Math.round(Math.hypot(r-1,c-1)*92)+'ms'} : undefined
+          return <td key={c} data-row={r} data-col={c} className={classes} data-filled={filled} style={wave}>
             {filled ? <span className="product">{format(r*c)}</span> :
               primary ? <span className="mystery">?</span> : mirror ? <span className="ghost"/> : null}
           </td>

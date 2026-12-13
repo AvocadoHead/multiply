@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { checkMicrophones } from './microphones.mjs'
 import { locales } from '../src/i18n.js'
 
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -70,6 +71,7 @@ async function checkPaper(page) {
     const pose=getComputedStyle(table).transform
     const {m13,m23}=new DOMMatrix(pose)
     return m13 < 0 && m23 > 0 && getComputedStyle(fibre).transform===pose &&
+      getComputedStyle(fibre).rotate===getComputedStyle(table).rotate &&
       Number(getComputedStyle(fibre).zIndex)<0 &&
       getComputedStyle(fibre,'::before').maskImage!=='none'
   })
@@ -109,15 +111,37 @@ async function checkControls(page, mobile, reduced) {
   if (reduced) await expectFlat()
   else await expectTilt()
 
-  const sound = tool('sound')
-  const wasOn = await sound.getAttribute('aria-pressed')
-  assert.match(wasOn, /^(true|false)$/)
-  await activate('sound')
-  assert.equal(await sound.getAttribute('aria-pressed'), String(wasOn !== 'true'))
+  const clock = tool('clock')
   const checkAudio = page.viewportSize().width === 390
+  if(!reduced) {
+    assert.equal(await table.evaluate(e=>getComputedStyle(e).animationName),'board-drift')
+    const first = await table.evaluate(e=>getComputedStyle(e).rotate)
+    await page.waitForFunction(r=>getComputedStyle(document.querySelector('table')).rotate!==r,first)
+  }
+  await activate('clock')
+  const time=page.locator('.clock-panel time')
+  assert.equal(await clock.getAttribute('aria-expanded'),'true')
+  const previous=await time.getAttribute('datetime')
+  await page.waitForFunction(t=>document.querySelector('.clock-panel time').dateTime!==t,previous)
+  if (!reduced) assert.equal(await table.evaluate(e=>getComputedStyle(e).animationPlayState),'paused')
+  await capture(page,'clock-'+page.viewportSize().width)
+  async function selectSound(name) {
+    const opt=page.locator(`[data-mode="${name}"]`)
+    if(mobile) await opt.tap()
+    else await opt.click()
+    assert.equal(await opt.getAttribute('aria-pressed'),'true')
+    assert.equal(await page.evaluate(()=>localStorage.getItem('multiply.v1.sound')),name)
+  }
+  await selectSound('off')
+  const beforeBell = checkAudio && await page.evaluate(() => window.noteTimes.length)
+  await selectSound('bell')
+  if (checkAudio) await page.waitForFunction(n => window.noteTimes.length >= n+3, beforeBell)
+  await selectSound('off')
   const beforePreview = checkAudio && await page.evaluate(() => window.noteTimes.length)
-  await activate('sound')
-  assert.equal(await sound.getAttribute('aria-pressed'), wasOn)
+  await selectSound('tick')
+  await activate('clock')
+  assert.equal(await clock.getAttribute('aria-expanded'),'false')
+  await checkQuiet(page)
   if (checkAudio) {
     // Re-enabling sound schedules a preview, independent of the running clock.
     await page.waitForFunction(n => window.noteTimes.length > n, beforePreview)
@@ -174,6 +198,7 @@ async function checkHebrewInput(page) {
       await page.locator('[data-action="mic"]').tap()
       const consent = page.locator('dialog[open] .primary')
       await consent.waitFor()
+      await capture(page, 'mic-hebrew')
       assert.equal(await page.evaluate(() => window.recognitionStarts), 0)
       await consent.tap()
     } else {
@@ -289,6 +314,13 @@ async function play(browser, url, width, height, locale, reduced = false) {
         ))
         assert.equal(moving, false, 'Long animations under reduced motion')
       }
+      if (turn===1 && !reduced) {
+        await page.waitForFunction(() => {
+          const el=document.querySelector('td.fresh .product')
+          return el && getComputedStyle(el).animationName==='answer-bloom' &&
+            new DOMMatrix(getComputedStyle(el).transform).a>1.04
+        })
+      }
       if (turn === 55) await page.locator('.summary').waitFor()
       else await page.locator(`${question}:not([data-a="${a}"][data-b="${b}"])`).waitFor()
       await checkBoard(page, turn, filled)
@@ -326,9 +358,11 @@ async function play(browser, url, width, height, locale, reduced = false) {
       await page.locator('[data-action="restart"]').tap()
       await page.locator('.actions button:not(.primary)').tap()
       await checkBoard(page, 2, filled)
-      await page.locator('[data-action="restart"]').tap()
+      await page.locator('[data-action="clock"]').tap()
+      await page.locator('.clock-panel .reset').tap()
       await page.locator('.actions .primary').tap()
       await checkBoard(page, 0, new Set())
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('multiply.v1.board')).elapsed<1000),true)
       if (width === 390) await checkHebrewInput(page)
       if (width===320) {
         for (const tag of [...locales,'math']) {
@@ -342,14 +376,23 @@ async function play(browser, url, width, height, locale, reduced = false) {
       assert.equal(filled.size, 100)
       const details = page.locator('.summary details')
       assert.equal(await details.evaluate(el => el.open), false)
-      await checkQuiet(page)
+      const total=await page.evaluate(()=>Math.floor(JSON.parse(localStorage.getItem('multiply.v1.board')).times.reduce((a,b)=>a+b,0)/1000))
+      const result=page.locator('.summary h2 time')
+      assert.equal(await result.getAttribute('datetime'),'PT'+total+'S')
+      assert.match(await result.innerText(),/second/)
+      assert.equal(await page.locator('time:visible').count(),1)
+      assert.equal(await page.locator('.finished.celebrate .product').count(),100)
+      assert.equal(await page.locator('.finished .product').first().evaluate(e=>getComputedStyle(e).animationName),'board-glow')
       await capture(page, 'complete')
       await details.locator('summary').click()
       await details.locator('li').first().waitFor()
       assert.equal(await details.locator('li').count(), 55)
       assert.equal((await details.innerText()).match(/\d+:\d{2}/g)?.length, 56, 'Total and 55 pair times')
       await details.locator('summary').click()
-      await checkQuiet(page)
+      await page.reload()
+      await page.locator('.summary h2').waitFor()
+      assert.equal(await result.getAttribute('datetime'),'PT'+total+'S')
+      assert.equal(await page.locator('.celebrate').count(),0)
       await page.locator('.summary button.play-again').click()
       await page.locator(question).waitFor()
       await checkBoard(page, 0, new Set())
@@ -371,6 +414,7 @@ try {
     url = `http://127.0.0.1:${server.httpServer.address().port}/`
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
+  await checkMicrophones(browser, url)
   await play(browser, url, 390, 844, 'he-IL')
   await play(browser, url, 320, 640, 'en-US', true)
   await play(browser, url, 1440, 900, 'en-US')

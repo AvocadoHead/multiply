@@ -59,3 +59,12 @@ test('voice permission and fallback messages exist in each interface',async()=>{
     assert.ok(labels.every(label=>label.trim()))
   }
 })
+
+test('clock and microphone controls have labels and consent text in all locales',async()=>{
+  const practice=(await import('../src/locales/practice.js')).default
+  assert.deepEqual(Object.keys(practice).sort(),[...locales].sort())
+  for(const [locale,labels] of Object.entries(practice)) {
+    assert.equal(labels.length,11,locale)
+    assert.ok(labels.every(label=>label.trim()),locale)
+  }
+})

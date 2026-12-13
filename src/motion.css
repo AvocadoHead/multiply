@@ -1,0 +1,44 @@
+/* Animate rotate independently so transform still eases toward the pointer.
+   Keep the paper's phase in sync through a dark/light switch. */
+@media (prefers-reduced-motion:no-preference) {
+  .paper-stack.tilted .stock-plane {display:block}
+  [data-theme=dark] .paper-stack.tilted .stock-plane {visibility:hidden}
+  .tilted table,.tilted .stock-plane {animation:board-drift 24s ease-in-out infinite}
+}
+@keyframes board-drift {
+  0%,100% {rotate:0deg}
+  26% {rotate:1 1.2 .4 1.5deg}
+  51% {rotate:-.8 1 .3 .65deg}
+  76% {rotate:1 1.2 .4 -1.4deg}
+}
+
+.paper-stack {
+  --glow-ink:#fff3ce;
+  --glow-shadow:0 0 .15em #fff5bbbc,0 0 .46em #ffb86e9c,0 0 .82em #ff945d75;
+}
+[data-theme=light] .paper-stack {
+  --glow-ink:#934619;
+  --glow-shadow:0 0 .12em #fff,0 0 .32em #fffbea,0 0 .6em #ffc44dbc;
+}
+.paper-stack td.fresh .product {
+  animation:answer-bloom .9s ease-in-out both;
+}
+.fresh[data-row="10"][data-col="10"] {--peak:1.18}
+@keyframes answer-bloom {
+  from {opacity:.45;transform:scale(.68)}
+  40% {opacity:1;transform:scale(var(--peak,1.36));text-shadow:var(--glow-shadow)}
+  to {transform:scale(1)}
+}
+
+/* Lift the focus band for the whole solved board, including restored games. */
+.paper-stack.finished.tilted table :is(th span,td,.product) {filter:none}
+.paper-stack.finished.tilted .stock-plane::before {mask-image:none}
+.paper-stack.finished.tilted .stock-plane::after {display:none}
+.paper-stack.celebrate .product {
+  animation:board-glow 1.2s ease-in-out var(--delay) 1;
+}
+@keyframes board-glow {
+  42% {color:var(--glow-ink);text-shadow:var(--glow-shadow);transform:scale(1.075)}
+}
+.paper-stack[data-paused] table,.paper-stack[data-paused] .stock-plane,
+.paper-stack[data-paused] td .product {animation-play-state:paused}

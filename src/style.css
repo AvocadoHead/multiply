@@ -129,9 +129,7 @@ td[data-row="10"][data-col="10"] .product {font-size:.81em}
   transition:filter .48s var(--ease),background-color .45s;
 }
 .ghost {display:block;position:absolute;inset:36%;border:1px solid var(--guide);border-radius:50%}
-.fresh .product {animation:ink .74s var(--ease) both}
 td.fresh {background:var(--wash);outline:0}
-@keyframes ink {from{opacity:0;filter:blur(4px)}70%{opacity:1;filter:blur(0)}}
 .entry {position:relative;height:var(--entry);justify-content:center;gap:clamp(10px,2.2vw,34px);direction:ltr}
 .equation {gap:.42em;font-size:clamp(30px,4.7svh,52px);font-weight:400;letter-spacing:-.035em;text-shadow:var(--imprint);line-height:1}
 .equation i {font-size:.82em;color:var(--quiet);font-style:normal;font-weight:320}
@@ -310,4 +308,60 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .equation {font-size:min(5.2svh,5vw);gap:.28em}
   .word-mode .play {--entry:140px}
   .word-mode .entry {width:100%}
+}
+
+.play[data-rapid] .paper-stack td.fresh .product {animation-duration:.44s}
+/* The dial is the only time indication during regular play. */
+.clock {display:flex}
+.clock .tool[aria-expanded=true] {color:var(--signal)}
+.clock-panel {
+  position:absolute;inset-block-start:calc(100% + 5px);inset-inline-end:clamp(12px,4vw,68px);z-index:4;
+  width:min(292px,92vw);background:var(--stock);color:var(--ink);border:1px solid var(--hair);
+  box-shadow:0 12px 42px -10px var(--deep);border-radius:5px;text-align:center;padding:18px 16px 6px;
+  max-height:calc(100svh - var(--head) - 16px);overflow:auto
+}
+.clock-panel time {font-size:23px;font-weight:450}
+.sounds {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-block:14px 3px;border-block:1px solid var(--hair)}
+.sounds button,.reset {font-size:14px;color:var(--quiet);min-height:44px}
+.sounds button {flex-direction:column;padding:14px 3px;gap:6px;overflow-wrap:anywhere}
+.sounds button[aria-pressed=true] {color:var(--signal);box-shadow:0 1px var(--signal)}
+.summary h2 {display:flex;flex-wrap:wrap;gap:0 .25em;justify-content:center;font-size:clamp(19px,4vw,23px)}
+.summary h2 time {color:var(--ink)}
+.summary h2 span {white-space:normal;text-align:center}
+.entry .tool[data-action=input] {display:inline-flex;min-width:30px}
+.entry .tool[data-action=input] svg {width:15px;height:15px}
+.input-tools {width:118px}
+.entry .tool[data-action=mic][aria-pressed=true] svg {width:17px;height:17px}
+.hands-free,.mic-test {display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
+.hands-free {font-weight:500;font-size:18px}
+.hands-free input {width:19px;height:19px;accent-color:var(--signal);cursor:pointer;margin:0}
+.mic-notice {color:var(--quiet);font-size:15px}
+.input-choice {display:grid;gap:7px;font-size:15px}
+.input-choice select {
+  background:var(--stock);font:inherit;color:var(--ink);padding:8px 6px;width:100%;min-width:0;
+  border:1px solid var(--hair);border-radius:4px;min-height:42px
+}
+.mic-test {justify-content:flex-start;text-align:start;color:var(--signal);font-size:15px}
+.mic-test meter {margin-inline-start:auto;min-width:42px;width:28%;height:8px;flex-shrink:0}
+.mic-test meter::-webkit-meter-bar {background:var(--hair);border:0}
+.mic-test meter::-webkit-meter-optimum-value {background:var(--signal)}
+.dialog-content p[role=alert] {font-size:15px;color:var(--signal)}
+.dialog-content .primary:disabled {opacity:.5}
+@media(max-width:800px), (pointer:coarse), (max-height:510px) {
+  .input-tools,.word-mode .input-tools {width:64px}
+  .entry .tool[data-action=mic] {min-width:36px}
+  .entry .tool[data-action=input] {min-width:28px}
+  .word-mode .input-tools:first-child {flex-direction:row}
+  .equation {font-size:clamp(25px,min(8vw,4.9svh),42px)}
+}
+@media(max-width:375px) {
+  .input-tools,.word-mode .input-tools {width:58px}
+  .entry .tool[data-action=mic] {min-width:32px}
+  .entry .tool[data-action=input] {min-width:26px}
+}
+@media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
+  .equation {font-size:min(5.2svh,4.4vw)}
+  .input-tools,.word-mode .input-tools {width:54px}
+  .entry .tool[data-action=input] {min-width:24px}
+  .entry .tool[data-action=mic] {min-width:30px}
 }

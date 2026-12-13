@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState, useMemo} from 'react'
 import {Check, MonitorSmartphone, RotateCcw, Search, X} from 'lucide-react'
+import Microphone from './Microphone.jsx'
 import {autoName, locales, displayName, isRtl} from './i18n.js'
 
 function LanguageMenu({language, choice, automatic, select, t}) {
@@ -37,7 +38,7 @@ function LanguageMenu({language, choice, automatic, select, t}) {
   </>
 }
 
-export default function Dialog({kind, close, restart, format, t, language, choice, automatic, select, voiceCopy, consent}) {
+export default function Dialog({kind, close, restart, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error}) {
   const ref = useRef(null)
   useEffect(()=>{
     const node = ref.current
@@ -53,13 +54,7 @@ export default function Dialog({kind, close, restart, format, t, language, choic
         <button className="tool" aria-label={t.close} onClick={close}><X/></button>
       </header>
       {kind==='language' && <LanguageMenu {...{language,choice,automatic,select,t}}/>}
-      {kind==='mic' && <>
-        <p>{voiceCopy[4]}</p>
-        <div className="actions">
-          <button onClick={close}>{t.cancel}</button>
-          <button className="primary" onClick={consent}>{voiceCopy[5]}</button>
-        </div>
-      </>}
+      {kind==='mic' && <Microphone {...{voiceCopy,copy,settings,error,t,close,consent,language}}/>}
       {kind==='help' && <div className="how">
         <div dir="ltr">{format(6)} × {format(7)} = {format(42)} <Check/></div>
         {!math && <p>{t.enter}</p>}
