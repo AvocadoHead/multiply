@@ -32,7 +32,8 @@ async function checkLayout(page) {
     await document.fonts.ready
     const issues = []
     if (document.documentElement.scrollWidth > innerWidth) issues.push('Horizontal overflow')
-    for (const el of document.querySelectorAll('table, .progress, .equation, [data-key], [data-action]')) {
+    // The camera intentionally crops distant cells. Its window and the controls stay fixed.
+    for (const el of document.querySelectorAll('.board-window:not(.following) table, .board-window, .progress, .enso, .equation, [data-key], [data-action]')) {
       if (!el.checkVisibility()) continue
       const r = el.getBoundingClientRect()
       if (r.width < 1 || r.height < 1 || r.left < -1 || r.top < -1 ||
@@ -170,6 +171,8 @@ async function checkBoard(page, count, filled) {
     number: el.querySelector('.product')?.textContent
   })))
   assert.equal(squares.length, 100)
+  assert.equal(await page.locator('.enso').getAttribute('data-filled'),String(filled.size))
+  assert.equal(await page.locator('.enso .brush').getAttribute('stroke-dashoffset'),String(100-filled.size))
   assert.equal(new Set(squares.map(c => c.key)).size, 100)
   assert.deepEqual(new Set(squares.filter(c => c.ink).map(c => c.key)), filled)
   const arabic = await page.locator('html[lang=ar]').count()

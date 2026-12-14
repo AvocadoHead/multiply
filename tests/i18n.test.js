@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { locales, detect, translations, isRtl, displayName, numberPrinter, translationFor } from '../src/i18n.js'
 import { digits } from '../src/game.js'
+import zen from '../src/locales/zen.js'
 import study from '../src/locales/study.js'
 import progress from '../src/locales/progress.js'
 import groups from '../src/locales/groups.js'
@@ -25,6 +26,8 @@ test('locale matching recognizes region, script and preference', () => {
 
 test('every translation is complete and every local number round-trips', () => {
   for (const code of locales) {
+    assert.equal(zen[code].length,6,code)
+    assert.ok(zen[code].every(text=>typeof text==='string' && text.trim()),code)
     assert.equal(study[code].length,8,code)
     assert.ok(study[code].every(text=>typeof text==='string' && text.trim()),code)
     assert.equal(progress[code].length,8,code)

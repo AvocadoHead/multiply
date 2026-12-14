@@ -10,7 +10,7 @@ export function Seconds({ms,language}) {
 }
 
 export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,setOpen,restart,
-  labels,volume,changeVolume,mute,answers,toggleAnswers,hearLevel}) {
+  labels,volume,changeVolume,mute,answers,toggleAnswers,hearLevel,music,toggleMusic,musicLabel}) {
   const wrap=useRef(null)
   const second=Math.floor(ms/1000)%60
   useEffect(()=>{
@@ -53,6 +53,10 @@ export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,se
       <label className="answer-sounds">
         <input type="checkbox" checked={answers} onChange={toggleAnswers}/>
         {labels[6]}
+      </label>
+      <label className="music-sounds">
+        <input type="checkbox" data-action="music" checked={music} onChange={toggleMusic}/>
+        {musicLabel}
       </label>
       <div className="level">
         <button className="tool" data-action="mute" aria-pressed={!volume} aria-label={copy[2]+' · '+labels[5]}

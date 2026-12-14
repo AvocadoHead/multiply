@@ -30,7 +30,7 @@ function retire(job,abort=true) {
   const mic=job.mic
   job.mic=null
   if(!mic) return
-  mic.onresult=mic.onerror=mic.onend=mic.onstart=mic.onaudiostart=mic.onspeechstart=mic.onaudioend=null
+  mic.onresult=mic.onnomatch=mic.onerror=mic.onend=mic.onstart=mic.onaudiostart=mic.onspeechstart=mic.onaudioend=null
   if(abort) {
     try {mic.abort()} catch { /* Already ended. */ }
   }
@@ -83,7 +83,6 @@ export function useVoice(language,onAnswer,onFailure) {
     function listen() {
       if(current.current!==job) return
       if(document.hidden) return stop()
-      const started=performance.now()
       try {
         const mic=new Recognition()
         job.mic=mic
@@ -93,7 +92,7 @@ export function useVoice(language,onAnswer,onFailure) {
         mic.maxAlternatives=3
         const read=speechReader(language==='math' ? mic.lang : language)
         const active=()=>current.current===job && job.mic===mic
-        let error,received=false,lastPreview,startedListening=false,closing=false
+        let error,receivedNumber=false,lastPreview,startedListening=false,closing=false
         // Only time pending operations. A healthy, silent microphone can stay
         // open indefinitely without prompting the OS to signal a new session.
         function arm(ms,fn) {
@@ -102,16 +101,19 @@ export function useVoice(language,onAnswer,onFailure) {
         }
         function renew(ended=false) {
           if(!active()) return
+          // An end event already guarantees disconnection. Even a terminal
+          // failure should not send another cancellation to the device.
+          retire(job,!ended)
           if(document.hidden) return stop()
           const languageRetry=error==='language-not-supported' && job.locale+1<languages.length
           if(languageRetry) job.locale++
           else if(!continuous) return fail('speech')
           else if(error==='language-not-supported') return fail('language')
-          else if((error && error!=='no-speech') ||
-            (!received && (performance.now()-started<1500 || (closing && !ended)))) job.failures++
+          // Some Android services end after several seconds of silence.
+          // Count *all* empty sessions so the system can't chime indefinitely.
+          else if(!receivedNumber || (error && error!=='no-speech')) job.failures++
           else job.failures=0
           if(job.failures>=4) return fail(error==='audio-capture' ? 'input' : 'speech')
-          retire(job,!ended)
           setPartial(null)
           setRecovering(true)
           job.timer=setTimeout(listen,job.failures ? 350*2**(job.failures-1) : 120)
@@ -134,39 +136,53 @@ export function useVoice(language,onAnswer,onFailure) {
           ready()
           if(continuous) arm(6500,requestFinal)
         }
+        mic.onnomatch=()=>{
+          if(!active() || !continuous || error || closing) return
+          ready()
+          clearTimeout(job.timer)
+          lastPreview=undefined
+          setPartial(null)
+        }
         mic.onresult=event=>{
           if(!active() || error) return
           const {finals,partial:preview}=read(event)
-          if(!finals.length && preview===lastPreview) return
-          lastPreview=preview
           ready()
           if(continuous) {
-            setPartial(preview ?? null)
-            // Give feedback immediately but never score a half-spoken number.
-            // If a provisional result stalls, ask the engine to finish it.
-            // A late final after audioend is valid but capture is still over.
+            // Music or room noise can trigger speechstart followed by an
+            // unrecognized, withdrawn or replayed result. The service is still
+            // responding. Don't stop and reopen it for those events.
             if(!closing) {
-              if(preview!==undefined) arm(1800,requestFinal)
-              else clearTimeout(job.timer)
+              if(preview==null) clearTimeout(job.timer)
+              else if(finals.length || preview!==lastPreview) arm(3200,requestFinal)
             }
+            if(preview!==lastPreview) setPartial(preview ?? null)
+            lastPreview=preview
           }
           if(!finals.length) return
-          received=true
-          job.failures=0
           for(const value of finals) {
             // A previous answer in this batch can finish the board and stop capture.
             if(!active()) break
             if(!continuous) stop()
-            if(value!=null) callbacks.current.onAnswer(String(value))
-            else callbacks.current.onFailure('speech')
+            if(value==null) callbacks.current.onFailure('speech')
+            else {
+              receivedNumber=true
+              job.failures=0
+              callbacks.current.onAnswer(String(value))
+            }
           }
         }
         mic.onerror=event=>{
           if(!active()) return
           error=event.error
+          // A browser's own stop button may report "aborted". Never reopen
+          // the microphone automatically after that explicit cancellation.
+          if(error==='aborted') {
+            retire(job,false)
+            return fail('speech')
+          }
           if(error==='language-not-supported') {
             if(job.locale+1>=languages.length) return fail('language')
-          } else if(!continuous || !(['aborted','network','no-speech'].includes(error) ||
+          } else if(!continuous || !(['network','no-speech'].includes(error) ||
               (error==='audio-capture' && job.started))) {
             return fail(['audio-capture','service-not-allowed','not-allowed'].includes(error) ? failureType(error) : 'speech')
           }

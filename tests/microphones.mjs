@@ -299,13 +299,27 @@ async function checkRapidSpeech(browser,url) {
     await page.clock.fastForward(30000)
     await page.clock.runFor(500)
     assert.equal(await starts(),2,'Silence alone must not reopen a healthy microphone')
+    // A background sound may appear as an unrecognized interim or an
+    // immediately withdrawn result. Neither should restart the microphone.
+    for(const text of ['sonido', '', null]) {
+      await page.evaluate(text=>{
+        const mic=window.mockMic.current
+        mic.onspeechstart()
+        if(text===null) return mic.onnomatch()
+        const results=text ? [Object.assign([{transcript:text}],{isFinal:false})] : []
+        mic.onresult({resultIndex:0,results})
+      },text)
+      await page.clock.runFor(7500)
+      assert.equal(await starts(),2,'A responsive recognizer should stay open after background noise')
+    }
     await page.evaluate(()=>{
       const mic=window.mockMic.current
       mic.onresult({resultIndex:0,results:[Object.assign([{transcript:'uno'}],{isFinal:false})]})
     })
     await page.locator('input[placeholder="1"]').waitFor()
-    await page.clock.runFor(400)
+    await page.clock.runFor(2500)
     assert.equal(await page.locator('.progress').getAttribute('data-count'),'0')
+    assert.equal(await starts(),2,'Give a slow final time to arrive without reopening the microphone')
     // Two final callbacks in the same task exercise the zero lockout path.
     await page.evaluate(()=>{
       const mic=window.mockMic.current
@@ -315,6 +329,11 @@ async function checkRapidSpeech(browser,url) {
     await page.locator('.equation[data-a="3"][data-b="1"]').waitFor()
     assert.equal(await page.locator('.progress').getAttribute('data-count'),'2')
     assert.equal(await starts(),2)
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.onspeechstart()
+      mic.repeatFinal()
+    })
     await page.clock.fastForward(30000)
     await page.clock.runFor(500)
     assert.equal(await starts(),2,'A completed final must disarm the interim watchdog')
@@ -345,11 +364,11 @@ async function checkRapidSpeech(browser,url) {
       mic.onresult({resultIndex:0,results:[Object.assign([{transcript:'cuatro'}],{isFinal:false})]})
     })
     await page.locator('input[placeholder="4"]').waitFor()
-    await page.clock.runFor(3000)
+    await page.clock.runFor(4200)
     assert.equal(await starts(),5)
     assert.equal(await page.locator('.progress').getAttribute('data-count'),'3')
     await page.evaluate(()=>window.mockMic.current.onerror({error:'no-speech'}))
-    await page.clock.runFor(1000)
+    await page.clock.runFor(1800)
     assert.equal(await starts(),6)
     await page.evaluate(()=>window.mockMic.current.final('cuatro'))
     await page.locator('.progress[data-count="4"]').waitFor({state:'attached'})
@@ -375,6 +394,36 @@ async function checkRapidSpeech(browser,url) {
     }
     assert.equal(await starts(),12,'Four rapid empty endings must stop the retry loop')
     assert.equal(await mic.getAttribute('aria-pressed'),'false')
+    // Android may close long idle sessions with no-speech, or simply end.
+    // Reopening these forever would play repeated system tones in silence.
+    await mic.tap()
+    await page.waitForFunction(()=>window.mockMic.starts.length===13)
+    for(let i=0;i<4;i++) {
+      await page.evaluate(()=>window.mockMic.current.onstart())
+      await page.clock.fastForward(10000)
+      await page.evaluate(i=>{
+        const mic=window.mockMic.current
+        if(i===1) mic.final('sonido')
+        if(i%2===0) mic.onerror({error:'no-speech'})
+        mic.onend()
+      },i)
+      await page.clock.runFor(2000)
+    }
+    assert.equal(await starts(),16,'Long sessions without numbers must exhaust the same retry budget')
+    assert.equal(await page.evaluate(()=>!!window.mockMic.current.aborted),false,'An ended service must not receive an extra abort')
+    assert.equal(await mic.getAttribute('aria-pressed'),'false')
+    await mic.tap()
+    await page.waitForFunction(()=>window.mockMic.starts.length===17)
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      const end=mic.onend
+      mic.onerror({error:'aborted'})
+      end()
+    })
+    await page.clock.runFor(3000)
+    assert.equal(await starts(),17,'An external cancellation must not reopen the microphone')
+    assert.equal(await page.evaluate(()=>!!window.mockMic.current.aborted),false,'An external abort should not be repeated')
+    assert.equal(await mic.getAttribute('aria-pressed'),'false')
     assert.deepEqual(errors,[])
     console.log('Passed Spanish fallback, silent listening, rapid finals, stall recovery and bounded retries')
   } finally {await page.close()}
@@ -388,6 +437,21 @@ async function finishByVoice(browser,url) {
     const board=newBoard(()=>.999)
     board.elapsed=3000
     await page.addInitScript(simulateMicrophones,board)
+    await page.addInitScript(()=>{
+      localStorage.setItem('multiply.v1.music','true')
+      localStorage.setItem('multiply.v1.answers','true')
+      const start=OscillatorNode.prototype.start
+      window.scheduled=[]
+      OscillatorNode.prototype.start=function(at) {
+        window.scheduled.push(at)
+        return start.call(this,at)
+      }
+      const connect=AudioNode.prototype.connect
+      AudioNode.prototype.connect=function(dest,...args){
+        if(dest instanceof AudioDestinationNode) return dest
+        return connect.call(this,dest,...args)
+      }
+    })
     await page.goto(url)
     await page.locator('[data-action=theme]').tap()
     await page.locator('[data-action=mic]').tap()
@@ -395,6 +459,9 @@ async function finishByVoice(browser,url) {
     if(process.env.SCREENSHOTS==='1') await page.screenshot({path:'.review/continuous-mobile.png'})
     await page.locator('dialog .primary').tap()
     await page.waitForFunction(()=>window.mockMic.starts.length===1)
+    // The four notes playing on the board resume quietly once the mic
+    // dialog closes. There must still be only one recognition session.
+    await page.waitForFunction(()=>window.scheduled.length>=8)
     for(const [i,[a,b]] of board.deck.entries()) {
       const count=await page.evaluate(answer=>{
         window.mockMic.current.final(answer)
@@ -405,6 +472,9 @@ async function finishByVoice(browser,url) {
     await page.locator('.finished.celebrate').waitFor()
     assert.equal(await page.evaluate(()=>window.mockMic.current.aborted),true)
     assert.equal(await page.locator('html[data-theme=light] .product').count(),100)
+    assert.equal(await page.locator('.enso').getAttribute('data-filled'),'100')
+    const ending=await page.evaluate(()=>window.scheduled.slice(-12))
+    assert.equal(new Set(ending).size,4)
     const waves=await page.locator('.finished.celebrate').evaluate(board=>{
       const cell=n=>board.querySelector('td[data-row="'+n+'"][data-col="'+n+'"]')
       const wave=n=>cell(n).querySelector('.product').getAnimations().find(a=>a.animationName==='board-glow')

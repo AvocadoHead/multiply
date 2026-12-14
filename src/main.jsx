@@ -2,7 +2,7 @@ import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallbac
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Globe2, Aperture, RotateCcw, CircleHelp, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
-import {BookOpen, Play, Minus, Plus, Scan, ChartNoAxesColumn, Flag, Trophy} from 'lucide-react'
+import {BookOpen, Play, Pause, Scan, Focus, Flag, Trophy} from 'lucide-react'
 import {currentChallenge} from './History.jsx'
 import {openingGroup} from './Groups.jsx'
 import {countPractice} from './online.js'
@@ -10,6 +10,9 @@ import {readHistory,recordFinish} from './history.js'
 import progressText from './locales/progress.js'
 import Clock, {Seconds} from './Clock.jsx'
 import practice from './locales/practice.js'
+import zenText from './locales/zen.js'
+import ZenProgress from './ZenProgress.jsx'
+import StudyTools from './StudyTools.jsx'
 import studyText from './locales/study.js'
 import Board from './Board.jsx'
 import Dialog from './Dialogs.jsx'
@@ -72,21 +75,6 @@ function useClock(game, running) {
 
 function Tool({action,label,children,...props}) {
   return <button className="tool" data-action={action} aria-label={label} title={label} {...props}>{children}</button>
-}
-
-function StudyTools({labels,zoom,setZoom,format,math,cell}) {
-  return <section className="study-tools" aria-label={labels[0]} dir="auto">
-    <div dir="ltr" className="zoom-tools">
-      <Tool action="zoom-out" disabled={zoom<=1} label={labels[3]} onClick={()=>setZoom(Math.max(1,zoom-.25))}><Minus/></Tool>
-      <input type="range" min="1" max="3" step=".01" value={zoom} aria-label={labels[2]}
-        aria-valuetext={format(Math.round(zoom*100))+'%'} onChange={event=>setZoom(event.target.valueAsNumber)}/>
-      <Tool action="zoom-in" disabled={zoom>=3} label={labels[2]} onClick={()=>setZoom(Math.min(3,zoom+.25))}><Plus/></Tool>
-      <Tool action="fit" disabled={zoom===1} label={labels[4]} onClick={()=>setZoom(1)}><Scan/></Tool>
-    </div>
-    {zoom>1 && cell ?
-      <p dir="ltr" className="studied-pair">{format(cell.row)} × {format(cell.col)} = <strong>{format(cell.row*cell.col)}</strong></p>
-      : !math && <p>{labels[7]}</p>}
-  </section>
 }
 
 const defaultVolume=.45
@@ -174,7 +162,19 @@ function App() {
     const saved=storage.get('answers')
     return saved===null ? sound!=='off' : saved==='true'
   })
+  const [music,setMusic] = useState(()=>storage.get('music')==='true')
+  const [follow,setFollow] = useState(()=>{
+    const saved=storage.get('follow')
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+    return saved===null ? null : saved==='true'
+  })
   const [study,setStudy]=useState(false)
+  useEffect(()=>{
+    const motion=matchMedia('(prefers-reduced-motion: reduce)')
+    function quiet() {if(motion.matches) setFollow(false)}
+    motion.addEventListener('change',quiet)
+    return ()=>motion.removeEventListener('change',quiet)
+  },[])
   const [zoom,setZoom]=useState(1)
   const [cell,setCell]=useState(null)
   const inspect=useCallback((row,col)=>setCell({row,col}),[])
@@ -196,6 +196,7 @@ function App() {
   const accumulated=total(game.times)
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
+  const zen=zenText[language] || zenText.en
   const labels=studyText[language] || studyText.en
   const progress=progressText[language] || progressText.en
   const voice = useVoice(language,raw=>flushSync(()=>submit(raw,true)),reason=>{
@@ -208,8 +209,12 @@ function App() {
   })
   const handsFree=voice.listening && voice.settings?.continuous
   const rapid=!study && !complete && (voice.listening || words || !!bloom)
-  const {preview,confirm:playAnswer,previewConfirm}=useChime(sound,
-    !study && !voice.listening && !dialog && !success && !complete,accumulated+elapsed,volume,answers)
+  // Start with an overview. Follow the action from the first solution onward.
+  const following=follow ?? (count>0 || voice.listening)
+  const playing=!study && !dialog && !complete
+  const {preview,confirm:playAnswer,previewConfirm,enableMusic}=useChime(sound,
+    playing && !voice.listening && !success,accumulated+elapsed,volume,answers,
+    {music,playing,listening:voice.listening})
   const [lightLabel,soundLabel,keyLabel]=toolNames[language] || toolNames.en
   const light = theme==="light"
   const input=useRef(null)
@@ -349,6 +354,15 @@ function App() {
     storage.set('theme',next)
     setTheme(next)
   }
+  function toggleMusic(event) {
+    if(!music) enableMusic(event.nativeEvent)
+    storage.set('music',String(!music))
+    setMusic(!music)
+  }
+  function toggleFollow() {
+    storage.set('follow',String(!following))
+    setFollow(!following)
+  }
   function toggleStudy() {
     if(!study) countPractice('study')
     voice.stop()
@@ -356,6 +370,7 @@ function App() {
     setCelebrate(false)
     setClockOpen(false)
     if(feedback==='speech') setFeedback('')
+    setCell(null)
     setZoom(1)
     setStudy(!study)
   }
@@ -416,6 +431,7 @@ function App() {
     if(!words) input.current?.focus()
   }
 
+  const studyLabel=complete ? labels[study?1:0] : zen[study?1:0]
   const heading=math ? '1 × 2' : study ? labels[0] : t.title
   return <>
     <main className={study ? 'study-mode' : words && !complete ? 'word-mode' : keypad && !complete ? 'show-keys':''}>
@@ -424,21 +440,21 @@ function App() {
           <h1 className={heading.length>14?'long':''}>{heading}</h1>
           {!study && <button className={'count-button'+(target?' challenge':'')} data-action="history"
             title={target?progress[7]:progress[2]} aria-haspopup="dialog" onClick={()=>open('history')}
-            aria-label={progress[2]+' · '+t.pairs+' '+format(count)+' / '+format(pairCount)}>
+            aria-label={zen[3]+' · '+progress[2]+' · '+t.pairs+' '+format(count)+' / '+format(pairCount)}>
             <span className="progress" data-count={count}>
-              {target?<Flag/>:<ChartNoAxesColumn/>}
-              <bdi dir="ltr"><span>{format(count)}</span> / {format(pairCount)}</bdi>
+              <ZenProgress game={game}/>
+              <bdi dir="ltr">{target && <Flag/>}<span>{format(count)}</span> / {format(pairCount)}</bdi>
             </span>
           </button>}
         </div>
         <nav>
-          <Tool action="study" label={labels[study?1:0]} onClick={toggleStudy} disabled={success}>
-            {study ? <Play/> : <BookOpen/>}
-            {!math && <span>{labels[study?1:0]}</span>}
+          <Tool action="study" label={studyLabel} onClick={toggleStudy} disabled={success}>
+            {study ? <Play/> : complete ? <BookOpen/> : <Pause/>}
+            {!math && <span>{studyLabel}</span>}
           </Tool>
           <Tool action="tilt" label={tilted?t.flat:t.tilt} aria-pressed={tilted && zoom===1} disabled={zoom>1} onClick={flipTilt}><Aperture/></Tool>
           <Tool action="theme" label={lightLabel} aria-pressed={light} onClick={flipTheme}>{light?<Moon/>:<Sun/>}</Tool>
-          {!study && <Clock ms={accumulated+elapsed} {...{language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
+          {!study && <Clock ms={accumulated+elapsed} musicLabel={zen[2]} {...{music,toggleMusic,language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
             hearLevel={event=>{if(!voice.listening && answers) previewConfirm(event)}}
             mode={sound} change={changeSound} open={clockOpen} setOpen={setClockOpen}
             restart={()=>open('restart')}/>}
@@ -451,12 +467,17 @@ function App() {
             <Tool action="help" label={t.help} onClick={()=>open('help')}><CircleHelp/></Tool>
           </>}
         </nav>
-        {!study && <div className="hairline" style={{width:(100*count/pairCount)+'%'}}/>}
       </header>
       <div className="play" data-rapid={rapid || undefined}>
-        <Board {...{game,pair,format,tilted,celebrate,study,zoom,rapid}} onZoom={setZoom} onInspect={inspect}
-          fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
-        {study ? <StudyTools {...{labels,zoom,setZoom,format,math,cell}}/> :
+        <div className={'board-window'+(following && !study && !complete ? ' following':'')}>
+          <Board {...{game,pair,format,tilted,celebrate,study,zoom,rapid,cell,following}} onZoom={setZoom} onInspect={inspect}
+            fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
+          {!study && !complete && <button className="lens-control" data-action="follow" aria-pressed={following}
+            aria-label={zen[4]} title={following ? labels[4] : zen[4]} onClick={toggleFollow}>
+            {following ? <Scan/> : <Focus/>}
+          </button>}
+        </div>
+        {study ? <StudyTools {...{labels,zen,zoom,setZoom,format,math,cell,inspect}}/> :
         complete ? <Summary {...{game,format,t,math,language,restart,stats,target}} showHistory={()=>open('history')}/> : <>
           <div className={'entry '+feedback}>
             <div className="input-tools">

@@ -5,14 +5,13 @@
   inset:0;
   isolation:isolate;
   --answer-duration:.9s;
-  --zoom:.043;
+  transform:var(--travel,translate3d(0,0,0) scale(1));
+  transition:transform .85s cubic-bezier(.38,.02,.16,1);
 }
-@media (max-width:800px), (max-aspect-ratio:1/1) {
-  .board-camera {--zoom:.03}
-}
+.board-camera[data-focus] {transition-duration:.57s}
+.play[data-rapid] .board-camera {transition-duration:.48s}
 @media (max-height:510px) and (orientation:landscape) {
   .paper-stack {--board-scale:.97}
-  .board-camera {--zoom:.018}
 }
 /* Answer locally. Avoid tweening the lens, paper masks and type on every word. */
 .play[data-rapid] .board-camera {--answer-duration:.25s;--peak:1.16}
@@ -31,7 +30,6 @@
   .paper-stack.tilted .stock-plane {display:block}
   [data-theme=dark] .paper-stack.tilted .stock-plane {visibility:hidden}
   .tilted table,.tilted .stock-plane {animation:board-drift 24s ease-in-out -3s infinite}
-  .tilted .board-camera[data-focus] {animation:pair-zoom var(--answer-duration) ease-in-out}
 }
 @keyframes board-drift {
   0%,100% {translate:-.36% 1.1%;rotate:-.45 1 .26 1.35deg}
@@ -39,11 +37,6 @@
   50% {translate:.38% 1.32%;rotate:1 -.65 -.2 1.6deg}
   75% {translate:-.22% -1.28%;rotate:1 1.15 .34 -2.7deg}
 }
-@keyframes pair-zoom {
-  0%,100% {transform:scale(1)}
-  41% {transform:scale(calc(1 + var(--zoom) * var(--reach)))}
-}
-
 .paper-stack {
   --glow-ink:#fff3ce;
   --glow-shadow:0 0 .15em #fff5bbbc,0 0 .46em #ffb86e9c,0 0 .82em #ff945d75;
@@ -85,6 +78,10 @@
 
 /* Keep touch handling local. Only the magnified camera is cropped. */
 .paper-stack.study {touch-action:none}
+.study:not(.inspecting) .board-camera {transition:none}
+.study td.mirror .product {color:var(--signal)}
+.study td.mirror::after {content:'';position:absolute;inset:6%;border-radius:50%;border:1px solid var(--guide);pointer-events:none}
+.study td.inspected {outline:1px solid var(--guide);outline-offset:-1px}
 .paper-stack.study:focus-visible {outline:1px solid var(--guide);outline-offset:4px}
 .study button.product {
   width:100%;

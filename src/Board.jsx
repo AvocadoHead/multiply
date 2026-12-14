@@ -1,4 +1,4 @@
-import React, {memo, useLayoutEffect, useRef, useState} from 'react'
+import React, {memo, useLayoutEffect, useRef} from 'react'
 import {keyOf, side} from './game.js'
 import './motion.css'
 
@@ -8,9 +8,8 @@ const bound = value => Math.max(-1, Math.min(1, value))
 
 // Distances are fractions of the board width, measured from its centre.
 // This keeps the same part of the table in view after a resize or rotation.
-function useStudy(surface, study, zoom, onZoom, paused, onInspect) {
+function useStudy(surface, study, zoom, onZoom, paused, onInspect, selection) {
   const view = useRef({x:0,y:0,scale:1})
-  const [inspected,setInspected] = useState(null)
   const pointers = useRef(new Map())
   const dragged = useRef(false)
   const pinch = useRef(1)
@@ -22,35 +21,44 @@ function useStudy(surface, study, zoom, onZoom, paused, onInspect) {
     // The origin is bottom left. An edge square can be selected by tapping it
     // even when the camera cannot centre it without showing empty space.
     const nearest=offset=>Math.min(side,Math.max(1,Math.round(side/2+offset*(side+1)/scale)))
-    const row=cell ? Number(cell.dataset.row) : nearest(next.y)
-    const col=cell ? Number(cell.dataset.col) : nearest(-next.x)
-    next.selected=scale>1 ? row*side+col : null
-    if(next.selected!==view.current.selected) {
-      setInspected(next.selected)
-      if(next.selected) onInspect?.(row,col)
+    const row=cell?.row ?? nearest(next.y)
+    const col=cell?.col ?? nearest(-next.x)
+    if(scale>1) {
+      next.row=row
+      next.col=col
+      if(row!==selection?.row || col!==selection?.col) onInspect(row,col)
     }
     view.current=next
     const camera=surface.current.querySelector('.board-camera')
     camera.style.transform=scale===1 ? '' : `translate(${next.x*100}%,${next.y*100}%) scale(${scale})`
   }
+  function frame(scale,row,col) {
+    const center=n=>scale*(.5-(n+.5)/(side+1))
+    position(scale,center(col),-center(row),{row,col})
+    if(zoom!==scale) onZoom(scale)
+  }
   useLayoutEffect(()=>{
-    const {scale,x,y}=view.current
+    const {scale,row,col}=view.current
     const next=study ? zoom : 1
-    // The external slider zooms around the current centre. Pinch and tap
-    // already positioned the camera around a more specific point.
-    if(next!==scale) position(next,x*next/scale,y*next/scale)
-  },[study,zoom])
+    // Do not recenter during a drag or pinch. The hand already placed the
+    // camera, even if its exact centre is between two squares.
+    if(next===1) {
+      if(scale!==1) position(1,0,0)
+    } else if(selection && (next!==scale || selection.row!==row || selection.col!==col)) {
+      frame(next,selection.row,selection.col)
+    } else if(next!==scale) position(next,0,0)
+  },[study,zoom,selection])
   useLayoutEffect(()=>{
     if(!study || paused) {
       pointers.current.clear()
       surface.current.removeAttribute('data-dragging')
     }
   },[study,paused,surface])
-  if(!study || paused) return [{},inspected]
+  if(!study || paused) return {}
 
-  function change(scale,x,y,cell) {
+  function change(scale,x,y) {
     const before=view.current.scale
-    position(scale,x,y,cell)
+    position(scale,x,y)
     if(scale!==before) onZoom(scale)
   }
   const points=pointers.current
@@ -90,20 +98,18 @@ function useStudy(surface, study, zoom, onZoom, paused, onInspect) {
   function tap(event) {
     const cell=event.target.closest('td')
     if(!cell || (event.detail && dragged.current)) return
-    const scale=Math.max(2,view.current.scale)
-    const center=n=>scale*(.5-(Number(n)+.5)/(side+1))
-    change(scale,center(cell.dataset.col),-center(cell.dataset.row),cell)
+    frame(Math.max(2,view.current.scale),Number(cell.dataset.row),Number(cell.dataset.col))
     surface.current.focus({preventScroll:true})
   }
   function key(event) {
     if(event.altKey || event.metaKey || event.ctrlKey) return
-    const {scale,x,y}=view.current
-    const step=scale/(side+1)
+    const {scale,row=5,col=5}=view.current
+    const step=(r,c)=>frame(scale===1?2:scale,Math.min(side,Math.max(1,r)),Math.min(side,Math.max(1,c)))
     switch(event.key) {
-      case 'ArrowLeft': position(scale,x+step,y); break
-      case 'ArrowRight': position(scale,x-step,y); break
-      case 'ArrowUp': position(scale,x,y+step); break
-      case 'ArrowDown': position(scale,x,y-step); break
+      case 'ArrowLeft': step(row,col-1); break
+      case 'ArrowRight': step(row,col+1); break
+      case 'ArrowUp': step(row+1,col); break
+      case 'ArrowDown': step(row-1,col); break
       case 'Enter': case ' ': change(scale===1?2:1,0,0); break
       case 'Escape': case '0':
         if(scale===1) return
@@ -114,11 +120,11 @@ function useStudy(surface, study, zoom, onZoom, paused, onInspect) {
     event.preventDefault()
     event.stopPropagation()
   }
-  return [{
+  return {
     tabIndex:0,role:'group','aria-keyshortcuts':'ArrowLeft ArrowRight ArrowUp ArrowDown Enter 0 Escape',
     onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up,
     onLostPointerCapture:up,onClick:tap,onKeyDown:key
-  },inspected]
+  }
 }
 
 // The surface responds to a pointer or a swipe, then settles over the new pair.
@@ -190,7 +196,7 @@ function useLens(surface, tilted, a, b, paused, steady) {
 }
 
 // The grid only needs to repaint when the square under inspection changes.
-const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,inspected}) {
+const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate}) {
   const solved = !study && new Set(game.deck.slice(0,game.times.length).map(p=>keyOf(...p)))
   const heading = (n,selected) => <span className={selected ? 'selected' : ''}>{format(n)}</span>
   return <table aria-label={title} dir="ltr">
@@ -200,12 +206,12 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
         const filled = study || solved.has(keyOf(r,c))
         const primary = a===r && b===c
         const mirror = b===r && a===c
-        const selected = inspected===r*side+c
+        const selected = study && primary
         const classes = [
           selected ? 'inspected':'',
           r===a && c<=b ? 'across':'',
           c===b && r<=a ? 'up':'',
-          primary ? 'target' : mirror ? 'mirror' : '',
+          primary && !study ? 'target' : mirror && !primary ? 'mirror' : '',
           freshKey===keyOf(r,c) ? 'fresh':''
         ].join(' ')
         const wave = celebrate ? {'--delay':Math.round(Math.hypot(r-1,c-1)*92)+'ms'} : undefined
@@ -225,34 +231,37 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
 })
 
 const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, tilted, paused=false, celebrate=false,
-  study=false, zoom=1, onZoom, onInspect, rapid=false}) {
+  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false}) {
   const inspecting=study && zoom>1
   const projected=tilted && !inspecting
-  const [a,b] = (!study && pair) || []
+  const [a,b] = inspecting && cell ? [cell.row,cell.col] : (!study && pair) || []
   const fresh=study ? null : solvedPair
   const freshKey=fresh && keyOf(...fresh)
-  // Include the left and bottom headings. Both cells share this midpoint,
-  // including diagonal answers, where the midpoint is the cell itself.
-  const focus=!rapid && fresh && (fresh[0]+fresh[1]+1)*50/(side+1)
-  // Keep the far edge's travel constant even when zooming at a corner.
-  const framing=focus ? {
-    transformOrigin:`${focus}% ${100-focus}%`,
-    '--reach':50/Math.max(focus,100-focus)
+  // Frame the actual square, including the left and bottom axes. Leave
+  // some of its position in the frame so corners still feel like corners.
+  // A spoken answer advances the input immediately. Let its light settle
+  // before tracking the next question, with no queued animation callbacks.
+  const aim=following && !study && (fresh || pair)
+  const scale=fresh ? 2.02 : 1.69
+  // The far edge recedes with the tilt. Keep more of the grid in frame there.
+  const offset=n=>(side/2-n)*(scale-(n>side/2 ? .75 : .65))*100/(side+1)
+  const framing=aim ? {
+    '--travel':`translate3d(${offset(aim[1])}%,${-offset(aim[0])}%,0) scale(${scale})`
   } : undefined
   const surface = useRef(null)
   // Retain the slow drift, but keep a fixed focal plane between spoken answers.
   useLens(surface,projected,rapid ? null : a,rapid ? null : b,paused,rapid)
-  const [controls,inspected]=useStudy(surface,study,zoom,onZoom,paused,onInspect)
+  const controls=useStudy(surface,study,zoom,onZoom,paused,onInspect,cell)
   const finished=!study && !pair
   const boardClass = ['paper-stack', projected && 'tilted', finished && 'finished', finished && celebrate && 'celebrate',
     study && 'study', inspecting && 'inspecting']
-  return <div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}
+  return <div className="viewfinder"><div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}
     data-zoom={study ? zoom : undefined} aria-label={study ? title : undefined}>
-    <div className="board-camera" data-focus={rapid ? undefined : freshKey} style={framing}>
+    <div className="board-camera" data-focus={rapid ? undefined : freshKey} data-aim={aim ? aim.join('-') : undefined} style={framing}>
       <div className="stock-plane" aria-hidden="true"/>
-      <Grid {...{study,game,format,title,a,b,freshKey,celebrate,inspected}}/>
+      <Grid {...{study,game,format,title,a,b,freshKey,celebrate}}/>
     </div>
-  </div>
+  </div></div>
 })
 
 export default Board

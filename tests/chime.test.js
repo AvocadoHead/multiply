@@ -95,16 +95,19 @@ test('spoken practice keeps the same gentle pitch with a shorter, softer tail', 
   })
 })
 
-test('completion schedules four resolving notes on one audio timeline', () => {
+test('the last answer rings four overlapping wind chimes, resolving with the final wave', () => {
   const {audio, voices} = mockAudio()
   playFeedback(audio, true, true)
-  const roots = voices.filter((_, i) => i % 2 === 0)
-  assert.deepEqual(roots.map(v => v.frequency.points[0][0]), [392, 523.25, 659.26, 523.25])
+  const roots = voices.filter((_, i) => i % 3 === 0)
+  assert.deepEqual(roots.map(v => v.frequency.points[0][0]), [659.26, 880, 783.99, 523.25])
   assert.deepEqual(roots.map(v => v.startTime), [3, 3.21, 3.43, 3.73])
+  assert.ok(roots.every(v => v.endTime > roots.at(-1).startTime))
+  assert.ok(Math.abs(roots.at(-1).endTime - audio.currentTime - 3.4) < 0.001)
   for (const v of voices) {
     assert.deepEqual(v.output.gain.points[0], [0, v.startTime])
     assert.deepEqual(v.output.gain.points.at(-1), [0, v.endTime])
-    assert.ok(v.endTime < audio.currentTime + 1.6)
+    assert.ok(v.endTime <= audio.currentTime + 3.4)
+    assert.ok(v.output.gain.points[1][0] < 0.02)
   }
 })
 
@@ -129,8 +132,58 @@ test('timer and confirmation share volume and can be muted independently', () =>
   assert.deepEqual(melody.output.gain.points, [[0.45,3], [0.2,3], [0,3]])
   assert.equal(melody.gain.points.at(-1)[0], 0)
   confirm()
-  assert.equal(voices.length, 9)
+  assert.equal(voices.length, 13)
   assert.equal(render('off', 1).voices.length, 0)
+})
+
+test('music continues independently beneath speech and cues without doubling on repeated gestures', () => {
+  const {audio, voices} = mockAudio()
+  const player = createPlayer(audio)
+  player.setVolume(0.45)
+  player.setMusic(true)
+  const phrase = voices.slice()
+  assert.equal(phrase.length, 4)
+  const mix = phrase[0].output.output
+  const bed = mix.output
+  player.setMusic(true, true)
+  player.setMusic(true, true)
+  player.setVolume(0.6)
+  player.setMusic(true, false)
+  assert.deepEqual(bed.gain.points, [[1,3],[0.4,3],[1,3]])
+  assert.equal(voices.length, 4)
+  player.play('feedback', out => playFeedback(audio, false, true, out))
+  const bell = voices[4].output.output
+  assert.equal(bell.output, bed.output)
+  player.stop('feedback')
+  assert.deepEqual(mix.gain.points, [])
+  audio.currentTime = phrase.at(-1).endTime
+  phrase.at(-1).onended()
+  assert.equal(voices.length, 10)
+  assert.equal(voices[6].startTime, audio.currentTime)
+  assert.notEqual(voices[6].frequency.points[0][0], phrase[0].frequency.points[0][0])
+  player.setVolume(0)
+  assert.equal(mix.gain.points.at(-1)[0], 0)
+  for (const voice of voices) {
+    if (!voice.disconnected) voice.onended()
+  }
+  assert.ok(bed.disconnected && mix.disconnected)
+  player.setMusic(true)
+  assert.equal(voices.length, 10, 'No new phrases after mute, even on a late ended event')
+})
+
+test('pausing the music leaves the ending intact and cancels unsounded notes', () => {
+  const {audio, voices} = mockAudio()
+  const player = createPlayer(audio)
+  player.setVolume(1)
+  player.setMusic(true, true)
+  const melody = voices.at(-1)
+  assert.equal(melody.output.output.output.gain.points[0][0], 0.4)
+  player.play('feedback', out => playFeedback(audio, true, true, out))
+  player.setMusic(false)
+  assert.ok(melody.endTime < melody.startTime)
+  assert.deepEqual(voices.at(-1).output.output.gain.points, [])
+  melody.onended()
+  assert.equal(voices.length, 16)
 })
 
 test('a pending unlock cannot replay a canceled cue or stack previews', () => {
