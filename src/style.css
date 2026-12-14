@@ -308,8 +308,13 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .word-mode .entry {width:100%}
 }
 
-/* The dial is the only time indication during regular play. */
-.clock {display:flex}
+/* The dial is the pause control; sound settings remain independently accessible. */
+.clock {display:flex;align-items:center}
+.clock .clock-dial {color:var(--ink);border-radius:50%}
+.clock .clock-dial svg {width:25px;height:25px}
+.clock .clock-dial:hover,.clock .clock-dial[aria-pressed=true] {color:var(--signal)}
+.clock .clock-settings svg {width:16px;height:16px;opacity:.78}
+.clock .clock-settings:hover svg,.clock .clock-settings[aria-expanded=true] svg {opacity:1}
 .clock .tool[aria-expanded=true] {color:var(--signal)}
 .clock-panel {
   position:absolute;inset-block-start:calc(100% + 5px);inset-inline-end:clamp(12px,4vw,68px);z-index:4;
@@ -536,7 +541,7 @@ main:not(.study-mode) .viewfinder:has(.board-camera[data-scale="1"]) {
   .count-button .progress .enso {width:26px;height:26px}
 }
 
-/* Keep pause and magnification legible outside the framing mask. */
+/* Keep magnification outside the framing mask. */
 .play:has(.board-tools) {--rack:48px}
 .board-tools,.play-zoom {display:flex;align-items:center}
 .board-tools {
@@ -545,7 +550,7 @@ main:not(.study-mode) .viewfinder:has(.board-camera[data-scale="1"]) {
 }
 .board-tools .tool {min-width:38px;min-height:42px}
 .board-tools .tool svg {width:17px;height:17px}
-.board-tools .tool[data-action=study] {gap:7px;min-width:0;padding-inline:7px;font-size:14px}
+.board-tools .play-zoom {margin-inline-start:auto}
 .board-tools .tool span {display:block;max-width:min(40vw,17em);white-space:normal;text-wrap:balance;line-height:1.1}
 .board-tools .tool[data-action=follow][aria-pressed=true],.board-tools .level-button {color:var(--signal)}
 .board-tools .level-button {font-size:14px;min-height:42px;padding-inline:4px;gap:4px}
@@ -560,11 +565,9 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
 @media(max-width:800px), (pointer:coarse) {
   main[data-size="100"] .equation {font-size:clamp(19px,calc((96vw - 132px) / 9.65),33px)}
   main[data-size="100"].word-mode .equation {font-size:25px}
-  .board-tools .tool[data-action=study] {font-size:13px}
 }
 @media(max-width:365px) {
   .board-tools .tool {min-width:34px}
-  .board-tools .tool[data-action=study] {font-size:12px;padding-inline:2px}
   main[data-size="100"] .progress {font-size:10px}
   main[data-size="100"] .play {--board-width:88vw}
 }

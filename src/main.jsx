@@ -2,7 +2,7 @@ import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallbac
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Globe2, Aperture, RotateCcw, CircleHelp, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
-import {BookOpen, Play, Pause, Scan, Focus, Flag, Trophy, Minus, Plus, Expand} from 'lucide-react'
+import {Scan, Focus, Flag, Trophy, Minus, Plus, Expand} from 'lucide-react'
 import {currentChallenge} from './History.jsx'
 import {openingGroup} from './Groups.jsx'
 import {countPractice} from './online.js'
@@ -525,16 +525,12 @@ function App() {
           </button>}
         </div>
         <nav>
-          {(study || complete) && <Tool action="study" label={studyLabel} onClick={toggleStudy}>
-            {study ? <Play/> : <BookOpen/>}
-            {!math && <span>{studyLabel}</span>}
-          </Tool>}
           {!large && <Tool action="tilt" label={tilted?t.flat:t.tilt} aria-pressed={tilted && zoom===1} disabled={zoom>1} onClick={flipTilt}><Aperture/></Tool>}
           <Tool action="theme" label={lightLabel} aria-pressed={light} onClick={flipTheme}>{light?<Moon/>:<Sun/>}</Tool>
-          {!study && <Clock ms={accumulated+elapsed} musicLabel={zen[2]} {...{music,toggleMusic,language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
+          <Clock ms={accumulated+elapsed} musicLabel={zen[2]} {...{music,toggleMusic,language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
             hearLevel={event=>{if(!voice.listening && answers) previewConfirm(event)}}
             mode={sound} change={changeSound} open={clockOpen} setOpen={setClockOpen}
-            restart={()=>open('restart')}/>}
+            restart={()=>open('restart')} {...{study,studyLabel,toggleStudy,complete}}/>
           <div className="divider"/>
           <Tool action="language" label={t.language} onClick={()=>open('language')}>
             <Globe2/><span>{displayName(language)}</span>
@@ -547,9 +543,6 @@ function App() {
       </header>
       <div className="play" data-rapid={rapid || undefined}>
         {!study && !complete && <div className="board-tools">
-          <Tool action="study" label={studyLabel} onClick={toggleStudy}>
-            <Pause/>{!math && <span>{studyLabel}</span>}
-          </Tool>
           {unlocked && <button className="level-button" data-action="level" onClick={switchLevel}>
             <Expand size={15}/><bdi dir="ltr">{otherLabel}</bdi>
           </button>}
