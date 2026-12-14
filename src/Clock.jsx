@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef} from 'react'
-import {Bell, RotateCcw, Timer, Volume2, VolumeX} from 'lucide-react'
+import {Bell, RotateCcw, SlidersHorizontal, Timer, Volume2, VolumeX} from 'lucide-react'
 
 export function Seconds({ms,language}) {
   const value=Math.floor(ms/1000)
@@ -10,7 +10,7 @@ export function Seconds({ms,language}) {
 }
 
 export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,setOpen,restart,
-  labels,volume,changeVolume,mute,answers,toggleAnswers,hearLevel,music,toggleMusic,musicLabel}) {
+  labels,volume,changeVolume,mute,answers,toggleAnswers,hearLevel,music,toggleMusic,musicLabel,study,studyLabel,toggleStudy,complete}) {
   const wrap=useRef(null)
   const second=Math.floor(ms/1000)%60
   useEffect(()=>{
@@ -19,7 +19,7 @@ export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,se
     function escape(e) {
       if(e.key!=='Escape') return
       setOpen(false)
-      wrap.current.querySelector('button').focus()
+      wrap.current.querySelector('[data-action=clock]').focus()
     }
     document.addEventListener('pointerdown',outside)
     document.addEventListener('focusin',outside)
@@ -32,15 +32,20 @@ export default function Clock({ms,language,copy,soundLabel,t,mode,change,open,se
   },[open,setOpen])
   const label=t.time+' · '+soundLabel
   return <div className="clock" ref={wrap}>
-    <button className="tool" data-action="clock" aria-label={label} aria-expanded={open} title={label}
-      onClick={()=>setOpen(!open)}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
+    <button type="button" className="tool clock-dial" data-action="study"
+      aria-label={t.time+' · '+studyLabel} title={t.time+' · '+studyLabel}
+      aria-pressed={study} onClick={toggleStudy}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="10" opacity=".55"/>
         <circle cx="12" cy="12" r="10" pathLength="60" strokeDasharray={second+' 60'}
           transform="rotate(-90 12 12)" stroke="var(--signal)"/>
-        <path d="M12 6v6l3.5 2"/>
+        <path d={study ? 'M10 8.5l6 3.5-6 3.5z' : complete ? 'M8.5 12l2.2 2.2 4.8-4.8' : 'M10 8.5v7m4-7v7'}/>
       </svg>
     </button>
+    {!study && <button type="button" className="tool clock-settings" data-action="clock" aria-label={label}
+      aria-expanded={open} title={label} onClick={()=>setOpen(!open)}>
+      <SlidersHorizontal/>
+    </button>}
     {open && <section className="clock-panel" aria-label={label}>
       <Seconds {...{ms,language}}/>
       <div className="sounds" role="group" aria-label={label}>
