@@ -88,7 +88,9 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
         job.mic=mic
         mic.lang=languages[job.locale]
         mic.continuous=continuous
-        mic.interimResults=continuous
+        // Show a recognized number immediately, including on the default
+        // one-answer mode. Only final results may advance the board.
+        mic.interimResults=true
         mic.maxAlternatives=3
         const read=speechReader(language==='math' ? mic.lang : language,max)
         const active=()=>current.current===job && job.mic===mic
@@ -155,9 +157,9 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
               if(preview==null) clearTimeout(job.timer)
               else if(finals.length || preview!==lastPreview) arm(3200,requestFinal)
             }
-            if(preview!==lastPreview) setPartial(preview ?? null)
-            lastPreview=preview
           }
+          if(preview!==lastPreview) setPartial(preview ?? null)
+          lastPreview=preview
           if(!finals.length) return
           for(const value of finals) {
             // A previous answer in this batch can finish the board and stop capture.
