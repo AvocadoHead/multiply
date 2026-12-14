@@ -23,6 +23,53 @@ async function capture(page,title) {
   if(process.env.SCREENSHOTS==='1') await page.screenshot({path:'.review/'+title+'.png'})
 }
 
+async function gestures(page,width) {
+  const stage=page.locator('.paper-stack')
+  const waitZoom=condition=>page.waitForFunction(condition)
+  const box=await stage.boundingBox()
+  const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2)
+  const zoomed=()=>Number(document.querySelector('.paper-stack').dataset.zoom)>1
+  const fitted=()=>Number(document.querySelector('.paper-stack').dataset.zoom)===1
+  if(width===1440) {
+    await page.mouse.move(x,y)
+    await page.mouse.wheel(0,-100)
+    await waitZoom(zoomed)
+    assert.ok(Number(await stage.getAttribute('data-zoom'))<1.5)
+    await page.mouse.wheel(0,220)
+    await waitZoom(fitted)
+    await page.mouse.click(x,y)
+    await page.locator('.study-mode .paper-stack[data-zoom="1"]').waitFor()
+    await page.mouse.wheel(0,-100)
+    await waitZoom(zoomed)
+    await page.keyboard.press('Escape')
+    await waitZoom(fitted)
+    await page.keyboard.press('Escape')
+    await page.locator('.equation').waitFor()
+    await page.keyboard.press('Space')
+    await page.locator('.study-mode').waitFor()
+    await page.keyboard.press('Space')
+  } else {
+    const cdp=await page.context().newCDPSession(page)
+    const pinch=(type,r)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:r?[{x:x-r,y,id:1},{x:x+r,y,id:2}]:[]})
+    await pinch('touchStart',38)
+    for(let r=42;r<=72;r+=6) await pinch('touchMove',r)
+    await waitZoom(zoomed)
+    await pinch('touchEnd')
+    await cdp.detach()
+    assert.equal(await page.locator('.study-mode').count(),0)
+    await page.locator('[data-action=follow]').tap()
+    await waitZoom(fitted)
+    await page.touchscreen.tap(x,y)
+    await page.locator('.study-mode').waitFor()
+    await page.locator('[data-action=study]').tap()
+  }
+  await page.locator('.equation').waitFor()
+  await page.locator('[data-action=plus]').click()
+  assert.equal(await stage.getAttribute('data-zoom'),'1.25')
+  await page.locator('[data-action=minus]').click()
+  await waitZoom(fitted)
+}
+
 async function explore(page,width) {
   const tool=name=>page.locator('[data-action="'+name+'"]')
   const data=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('multiply.v1.board')))
@@ -51,14 +98,14 @@ async function explore(page,width) {
   assert.equal(await page.locator('.studied-pair strong').innerText(),'42')
   assert.equal(await surface.locator('td[aria-current=true] button').innerText(),'42')
   assert.equal(await surface.locator('table').evaluate(el=>getComputedStyle(el).animationName),'none')
-  await page.waitForTimeout(360)
+  await page.waitForTimeout(450)
   await capture(page,'detail-'+width)
   const rect=await surface.boundingBox()
   const before=await target.boundingBox()
   assert.ok(Math.abs(before.x+before.width/2-rect.x-rect.width/2)<3)
   assert.ok(Math.abs(before.y+before.height/2-rect.y-rect.height/2)<3)
   const x=rect.x+rect.width/2,y=rect.y+rect.height/2
-  const transform=()=>camera.evaluate(e=>e.style.transform)
+  const transform=()=>camera.evaluate(e=>e.style.getPropertyValue('--travel'))
   const first=await transform()
   await page.mouse.move(x,y)
   await page.mouse.down()
@@ -201,6 +248,7 @@ export async function checkStudy(browser,url) {
       await page.addInitScript(seed,{board:newBoard(()=>.999),theme:width===390?'dark':'light'})
       assert.ok((await page.goto(url)).ok())
       await page.locator('.equation').waitFor()
+      if(width===1440 || width===390) await gestures(page,width)
       await explore(page,width)
       if(width===390 || width===1440) await sounds(page,width)
       assert.deepEqual(errors,[])

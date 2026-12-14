@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { checkMotion } from './motion.mjs'
+import { checkLevels } from './levels.mjs'
 import { checkStudy } from './study.mjs'
 import { checkHistory } from './history-browser.mjs'
 import { checkGroups } from './groups-browser.mjs'
@@ -423,6 +424,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
   await checkGroups(browser, url)
   await checkHistory(browser, url)
+  await checkLevels(browser, url)
   await checkStudy(browser, url)
   await checkMotion(browser, url)
   await checkMicrophones(browser, url)

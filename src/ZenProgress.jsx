@@ -1,13 +1,13 @@
 import React, {memo} from 'react'
-import {side} from './game.js'
+import {boardSide} from './game.js'
 
 // A broad ink stroke passes over its faint, dry outline as squares fill in.
 // A square on the diagonal has no distinct reflection.
 const ZenProgress = memo(function ZenProgress({game}) {
   const filled=game.deck.slice(0,game.times.length).reduce((n,[a,b])=>n+(a===b ? 1 : 2),0)
-  const area=side*side
+  const area=boardSide(game)**2
   const path='M35 8 C47 14 48 30 39 39 C29 49 10 44 5 31 C0 17 11 4 23 4 Q30 4 35 8'
-  return <svg className="enso" viewBox="0 0 50 50" aria-hidden="true" data-filled={filled} fill="none">
+  return <svg className="enso" viewBox="0 0 50 50" aria-hidden="true" data-filled={filled} data-complete={filled===area} fill="none">
     <defs>
       <mask id="ink-arc" maskUnits="userSpaceOnUse" x="0" y="0" width="50" height="50">
         <path d={path} stroke="white" pathLength={area} strokeDasharray={area}

@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#20211f"/>
+    <script>
+      // Set ink and paper together before the first frame, including on reload.
+      try {
+        if (localStorage.getItem('multiply.v1.theme') === 'light') {
+          document.documentElement.dataset.theme = 'light'
+          document.querySelector('meta[name=theme-color]').content = '#f6f0df'
+        }
+      } catch { /* The dark palette is the default when storage is unavailable. */ }
+    </script>
     <meta name="referrer" content="no-referrer"/>
     <link rel="privacy-policy" href="./privacy.html"/>
     <link rel="terms-of-service" href="./privacy.html#terms"/>

@@ -36,7 +36,7 @@ function retire(job,abort=true) {
   }
 }
 
-export function useVoice(language,onAnswer,onFailure) {
+export function useVoice(language,onAnswer,onFailure,max=100) {
   const [listening,setListening]=useState(false)
   const [settings,setSettings]=useState(null)
   const [partial,setPartial]=useState(null)
@@ -90,7 +90,7 @@ export function useVoice(language,onAnswer,onFailure) {
         mic.continuous=continuous
         mic.interimResults=continuous
         mic.maxAlternatives=3
-        const read=speechReader(language==='math' ? mic.lang : language)
+        const read=speechReader(language==='math' ? mic.lang : language,max)
         const active=()=>current.current===job && job.mic===mic
         let error,receivedNumber=false,lastPreview,startedListening=false,closing=false
         // Only time pending operations. A healthy, silent microphone can stay

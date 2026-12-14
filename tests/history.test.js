@@ -1,11 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {newBoard, pairCount, total} from '../src/game.js'
+import {largeSide, newBoard, pairCount, total} from '../src/game.js'
 import {readHistory, recordFinish, clearHistory} from '../src/history.js'
 
 const key = 'multiply.v1.history'
 const empty = {count:0, total:0, best:null, recent:[]}
-const finished = ms => ({...newBoard(() => .999), times:Array(pairCount).fill(ms)})
+const finished = (ms,size) => {
+  const game = newBoard(() => .99999,size)
+  return {...game, times:Array(game.deck.length).fill(ms)}
+}
 
 function device(t) {
   const original = Object.getOwnPropertyDescriptor(globalThis,'localStorage')
@@ -19,6 +22,7 @@ function device(t) {
   t.after(() => {
     storage.removeItem = k => data.delete(k)
     clearHistory()
+    clearHistory(largeSide)
     if (original) Object.defineProperty(globalThis,'localStorage',original)
     else delete globalThis.localStorage
   })
@@ -107,4 +111,59 @@ test('clearing history leaves the current game and preferences untouched', t => 
   assert.deepEqual(clearHistory(),empty)
   assert.deepEqual(data,before)
   assert.deepEqual(readHistory(),empty)
+})
+
+test('the two tables have independent bests, times, review pairs and clear actions', t => {
+  const data = device(t)
+  const classic = recordFinish(finished(40))
+  const original = data.get(key)
+  assert.deepEqual(readHistory(largeSide),empty)
+  const game = finished(20,largeSide)
+  game.times[5049] = 70
+  const large = recordFinish(game)
+  assert.equal(data.get(key),original)
+  assert.equal(large.best,5050 * 20 + 50)
+  assert.deepEqual(large.recent[0].hardest[0],[100,100,70])
+  assert.deepEqual(readHistory(largeSide),large)
+  assert.deepEqual(readHistory(10),classic)
+  const next = recordFinish(finished(21,largeSide))
+  assert.equal(next.count,2)
+  assert.equal(next.best,large.best)
+  assert.equal(next.total,5050 * 21 + large.total)
+  assert.deepEqual(clearHistory(largeSide),empty)
+  assert.deepEqual(readHistory(largeSide),empty)
+  assert.equal(data.get(key),original)
+  recordFinish(game)
+  clearHistory()
+  assert.deepEqual(readHistory(largeSide),large)
+})
+
+test('incomplete, invalid and wrongly sized results cannot cross levels', t => {
+  const data = device(t)
+  const classic = recordFinish(finished(40))
+  const game = finished(45,largeSide)
+  game.times[5049] = 400
+  const previous = recordFinish(game)
+  assert.deepEqual(recordFinish({...game,times:game.times.slice(0,pairCount)}),previous)
+  game.deck[0] = [101,1]
+  assert.deepEqual(recordFinish(game),previous)
+  assert.deepEqual(readHistory(largeSide),previous)
+  clearHistory(11)
+  assert.deepEqual(readHistory(),classic)
+  data.set(key,JSON.stringify(previous))
+  assert.deepEqual(readHistory(),empty)
+  assert.deepEqual(readHistory(largeSide),previous)
+})
+
+test('the in-memory storage fallback also stays separate by table size', t => {
+  device(t)
+  localStorage.getItem = localStorage.setItem = localStorage.removeItem = () => {throw Error('blocked')}
+  const classic = recordFinish(finished(40))
+  const large = recordFinish(finished(50,largeSide))
+  assert.deepEqual(readHistory(largeSide),large)
+  assert.deepEqual(readHistory(),classic)
+  clearHistory()
+  assert.deepEqual(readHistory(largeSide),large)
+  clearHistory(largeSide)
+  assert.deepEqual(readHistory(largeSide),empty)
 })

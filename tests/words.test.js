@@ -51,3 +51,37 @@ test('all stored words map back to their number without English placeholder dict
     words.forEach((word, i) => assert.equal(parseAnswer(word, code), i, code + ' ' + word))
   }
 })
+
+test('large boards accept localized digits and grouping without widening the ordinary board', () => {
+  for (const code of locales) {
+    const format = numberPrinter(code)
+    const grouped = new Intl.NumberFormat(code, {useGrouping:true}).format
+    for (const n of [121, 990, 1008, 9801, 10000]) {
+      assert.equal(parseAnswer(format(n), code, 10000), n, code)
+      assert.equal(parseAnswer(grouped(n), code, 10000), n, code)
+      assert.equal(parseAnswer(grouped(n), code), null, code)
+    }
+  }
+  assert.equal(parseAnswer('١٠٬٠٠٠', 'ar', 10000), 10000)
+  assert.equal(parseAnswer('10 000', 'fr', 10000), 10000)
+  assert.equal(parseAnswer('𝟙𝟘𝟘𝟘𝟘', 'en', 10000), 10000)
+  for (const raw of ['10001','100000','10,001','10,00','10.000','1 000','10-000','-1000',
+    '99 × 99', 'one thousand and', 'one hundred zero', 'one hundred hundred',
+    'ten thousand and one', 'nine thousand ten thousand', 'אלף ו', 'עשרת אלפים ואחד', 'מאה ומאתיים'])
+    assert.equal(parseAnswer(raw,'en',10000), null, raw)
+})
+
+test('large spoken and written compounds preserve order, gender, and regional forms', () => {
+  for (const [locale, raw, n] of [
+    ['he', 'מֵאָה וְעֶשְׂרִים וְאַחַת', 121], ['he', 'מאתיים חמישים ושניים',252],
+    ['he', 'אלף וארבע',1004], ['he', 'אלפיים שלוש מאות ארבעים וחמש',2345],
+    ['he', 'תשעת אלפים שמונה מאות ואחת',9801], ['he', 'עשרת אלפים',10000],
+    ['en', 'one hundred and twenty-one',121], ['en', 'a thousand and one',1001],
+    ['he', 'Nine thousand eight hundred one!',9801], ['en', 'עשר אלף',10000],
+    ['fr-CA', 'neuf mille huit cent un',9801], ['es', 'nueve mil ochocientos uno',9801],
+    ['de', 'neuntausendachthunderteins',9801], ['ar', 'تسعة آلاف وثمانمائة وواحد',9801]
+  ]) {
+    assert.equal(parseAnswer(raw,locale,10000), n, raw)
+    assert.equal(parseAnswer(raw,locale), null, raw)
+  }
+})

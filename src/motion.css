@@ -6,10 +6,15 @@
   isolation:isolate;
   --answer-duration:.9s;
   transform:var(--travel,translate3d(0,0,0) scale(1));
-  transition:transform .85s cubic-bezier(.38,.02,.16,1);
+  transition:transform 1.32s cubic-bezier(.53,0,.25,1);
 }
-.board-camera[data-focus] {transition-duration:.57s}
-.play[data-rapid] .board-camera {transition-duration:.48s}
+.board-camera[data-aim] {transition-duration:1.85s;transition-timing-function:cubic-bezier(.58,0,.25,1)}
+.paper-stack.inspecting:not([data-dragging]) .board-camera {transition:transform .38s cubic-bezier(.38,0,.2,1)}
+.paper-stack[data-dragging] .board-camera {transition:none}
+.paper-stack:not(.finished) {touch-action:none;cursor:pointer}
+.paper-stack.inspecting {cursor:grab}
+.paper-stack[data-dragging] {cursor:grabbing}
+.paper-stack.inspecting .stock-plane {visibility:hidden}
 @media (max-height:510px) and (orientation:landscape) {
   .paper-stack {--board-scale:.97}
 }
@@ -78,7 +83,7 @@
 
 /* Keep touch handling local. Only the magnified camera is cropped. */
 .paper-stack.study {touch-action:none}
-.study:not(.inspecting) .board-camera {transition:none}
+.study:not(.inspecting) .board-camera {transition-duration:.65s}
 .study td.mirror .product {color:var(--signal)}
 .study td.mirror::after {content:'';position:absolute;inset:6%;border-radius:50%;border:1px solid var(--guide);pointer-events:none}
 .study td.inspected {outline:1px solid var(--guide);outline-offset:-1px}
@@ -97,23 +102,11 @@
   mask-composite:intersect;
 }
 .paper-stack.study.inspecting:focus-visible {outline-offset:-8px}
-/* The flat magnifier moves over the same continuous sheet of paper. */
-[data-theme=light] main:has(.paper-stack.inspecting)::before {
-  content:'';
-  position:fixed;
-  inset:0;
-  pointer-events:none;
-  z-index:-1;
-  background:url('./grain.svg') repeat center / 295px;
-  opacity:.115;
-}
-[data-theme=light] main:has(.paper-stack.inspecting) .stock-plane {visibility:hidden}
 .study.inspecting button.product {cursor:inherit}
 .study td.inspected {background-color:color-mix(in srgb,var(--signal) 12%,transparent)}
 .study td.inspected .product {color:var(--signal);font-weight:550;text-shadow:var(--lit)}
 .study.inspecting[data-dragging] {cursor:grabbing}
 .study.inspecting :is(.stock-plane,table) {transition:none}
-.study.inspecting:not([data-dragging]) .board-camera {transition:transform .32s var(--ease)}
 /* The same distance delay carries the crest and its quieter echo from 1 × 1.
    Only scattered squares catch a small glint at the crest. */
 @media (prefers-reduced-motion:no-preference) {
@@ -145,7 +138,6 @@
   17% {opacity:.94;transform:scale(1) rotate(8deg)}
   59% {opacity:.67;transform:scale(.8) rotate(14deg)}
 }
-.paper-stack[data-paused] .board-camera[data-focus],
 .paper-stack[data-paused] table,.paper-stack[data-paused] .stock-plane,
 .paper-stack[data-paused] td.fresh::before,
 .paper-stack[data-paused] td::after,

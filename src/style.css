@@ -15,7 +15,6 @@
   --axis:rgba(241,234,220,.37);
   --wash:rgba(248,157,105,.075);
   --guide:rgba(248,160,109,.54);
-  --shine:rgba(255,220,164,.062);
   --deep:rgba(10,9,6,.33);
   --imprint:0 -1px 1px #070708,0 0 6px #ffe3b435,0 0 16px #ffe0b21a;
   --lit:0 -1px 1px #170e09,0 0 6px #ff8d5257,0 0 16px #ff86553d;
@@ -40,7 +39,6 @@
   --axis:rgba(57,46,24,.51);
   --wash:rgba(175,66,25,.06);
   --guide:rgba(169,66,30,.58);
-  --shine:rgba(255,255,242,.32);
   --deep:rgba(117,89,23,.079);
   --imprint:0 .8px .4px #fffdf7,0 -.25px .45px #36291140;
   --lit:0 .8px .4px #fffdf7,0 -.25px .3px #8e361b45;
@@ -55,7 +53,10 @@ button:focus-visible,summary:focus-visible,input:focus-visible {outline:1px soli
 svg {display:block;flex-shrink:0;stroke-width:1.55}
 #root {min-height:100vh;min-height:100svh;position:relative;isolation:isolate;overflow:clip}
 #root::before,#root::after {content:'';position:fixed;inset:0;pointer-events:none}
-#root::before {background:radial-gradient(ellipse at 50% 43%,transparent 23%,var(--deep) 110%);z-index:-1}
+#root::before {content:none}
+[data-theme=light] #root::before {
+  content:'';background:url('./grain.svg') repeat center / 295px;opacity:.1;z-index:-1
+}
 #root::after {z-index:2;background:url('./grain.svg') repeat 0 0/295px;opacity:.059;mix-blend-mode:screen}
 [data-theme=light] #root::after {content:none}
 .masthead,.identity,nav,.entry,.equation,.feedback,.summary,.dialog-content>header,.actions,.search,.how div {
@@ -81,7 +82,7 @@ nav {gap:3px;flex-shrink:0}
   --keys:0px;
   --entry:clamp(80px,12svh,118px);
   --air:clamp(14px,3.6svh,44px);
-  --board:max(234px,min(92vw,100svh - var(--head) - var(--entry) - var(--keys) - 2 * var(--air),885px));
+  --board:max(234px,min(var(--board-width,92vw),100svh - var(--head) - var(--entry) - var(--keys) - var(--rack,0px) - 2 * var(--air),885px));
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   min-height:calc(100svh - var(--head));padding:var(--air) 0;
 }
@@ -89,10 +90,6 @@ nav {gap:3px;flex-shrink:0}
   position:relative;isolation:isolate;flex:none;
   width:var(--board);height:var(--board);container-type:inline-size;
   touch-action:pan-y pinch-zoom;user-select:none;
-}
-.board-camera::before {
-  content:'';position:absolute;inset:-8% -6%;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse at var(--lamp-x,50%) var(--lamp-y,42%),var(--shine),transparent 65%);
 }
 table {
   width:100%;height:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;
@@ -209,7 +206,6 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .entry .tool {display:none}
   .equation {font-size:clamp(32px,4.9svh,46px)}
   .feedback {bottom:4px}
-  .board-camera::before {inset:-8% -3%}
   table {font-size:4.4cqw}
 }
 @media(max-width:550px) {
@@ -254,12 +250,15 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   initial-value:0px;
 }
 .paper-stack {transition:--plane-shift .5s var(--ease)}
-.stock-plane,table {transform:var(--pose,none);transition:transform .72s var(--ease)}
+.stock-plane,table {transform:var(--pose,none);transition:transform 1.34s cubic-bezier(.49,0,.24,1)}
 .stock-plane {display:none;position:absolute;inset:0;z-index:-2;pointer-events:none}
 [data-theme=light] .stock-plane {display:block}
+/* The moving layer has the same stock and fibre density as the page.
+   Its edge mask blends paper into paper, including under the keyboard. */
+.stock-plane span,.stock-plane::before,.stock-plane::after {position:absolute;inset:-45%}
+.stock-plane span {z-index:-1;background:var(--stock)}
 .stock-plane::before,.stock-plane::after {
-  content:'';position:absolute;inset:calc(50% - 105svh) calc(50% - 110vw);
-  background:url('./grain.svg') repeat center / 295px;opacity:.115;
+  content:'';background:url('./grain.svg') repeat center / 295px;opacity:.1;
   --focus:calc(50% + var(--plane-shift));
   --near:10cqw;
   --far:51cqw;
@@ -476,8 +475,8 @@ input[type=range]::-moz-range-thumb {border:0;background:var(--signal);width:14p
 /* The pivot sits behind the steady input strip. Keep its edges out of view. */
 .masthead {z-index:3}
 .board-window {
-  --spill:min(17svh,calc((100svh - var(--head) - var(--board) - var(--entry) - var(--keys)) / 2));
-  --fade:min(11svh,24vw);
+  --spill:clamp(6px,1.25svh,12px);
+  --fade:min(4svh,8vw);
   position:relative;width:100%;height:var(--board);flex:none
 }
 .viewfinder {display:grid;place-items:center}
@@ -485,36 +484,24 @@ main:not(.study-mode) .viewfinder {
   position:absolute;inset:calc(-1 * max(0px,var(--spill))) 0 calc(-.5 * var(--entry));
   padding-block:max(0px,var(--spill)) calc(.5 * var(--entry));
   overflow:clip;
-  mask-image:linear-gradient(transparent,black var(--fade),black calc(100% - var(--entry) * 1.14),transparent calc(100% - var(--entry) * .23)),
+  mask-image:linear-gradient(transparent,black var(--fade),black calc(100% - var(--entry) * .78),transparent calc(100% - var(--entry) * .23)),
     linear-gradient(90deg,transparent,black 6%,black 94%,transparent);
   mask-composite:intersect
 }
 /* Leave room for the overview to settle after the last answer. */
-main:not(.study-mode) .board-window:not(.following) .viewfinder {
+main:not(.study-mode) .board-window:not(.following) .viewfinder,
+main:not(.study-mode) .viewfinder:has(.board-camera[data-scale="1"]) {
   mask-image:linear-gradient(transparent,black max(1.7svh,var(--spill)),black calc(100% - var(--entry) * .6),transparent calc(100% - var(--entry) * .16))
 }
 .following .board-camera {will-change:transform}
-.following .stock-plane::before,.following .stock-plane::after {
-  inset:-40%;background-size:205px
-}
-.following td.target:not(.fresh)::before {
-  content:'';position:absolute;inset:-125%;background:radial-gradient(var(--shine),transparent 68%);pointer-events:none
-}
-.lens-control {
-  position:absolute;top:calc(-1 * max(0px,var(--spill)) + 5px);inset-inline-end:clamp(8px,2.9vw,54px);
-  width:44px;height:44px;color:var(--muted);opacity:.85;border-radius:50%
-}
-.lens-control svg {width:20px;height:20px}
-.lens-control[aria-pressed=true] {color:var(--quiet);opacity:1;background:radial-gradient(closest-side,var(--stock) 20%,transparent)}
 @media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
   .board-window {--spill:10px;--fade:28px}
   main:not(.study-mode) .viewfinder {inset:-10px;padding:10px}
-  main:not(.study-mode) .board-window:not(.following) .viewfinder {mask-image:none}
-  .lens-control {inset-inline-end:-8px;top:-8px}
+  main:not(.study-mode) .board-window:not(.following) .viewfinder,main:not(.study-mode) .viewfinder:has(.board-camera[data-scale="1"]) {mask-image:none}
 }
 .enso .brush {stroke-width:10;transition:stroke-dashoffset .86s var(--ease)}
 .enso .ink {color:var(--signal)}
-.enso[data-filled="100"] {filter:drop-shadow(0 0 4px var(--guide))}
+.enso[data-complete=true] {filter:drop-shadow(0 0 4px var(--guide))}
 .count-button .progress .enso {width:37px;height:37px}
 .count-button bdi {display:inline-flex;align-items:center;gap:.35em}
 .count-button .progress {gap:10px}
@@ -530,7 +517,7 @@ main:not(.study-mode) .board-window:not(.following) .viewfinder {
 .factor select {position:absolute;inset:0;width:100%;opacity:0;font:inherit;cursor:pointer}
 .factor:focus-within {outline:1px solid var(--signal);outline-offset:-1px}
 .study-tools p {min-height:52px;text-wrap:balance}
-.study-tools {padding-top:5px;gap:0}
+.study-tools {position:relative;padding-top:5px;gap:0}
 @media(max-width:800px), (pointer:coarse) {
   .count-button .progress .enso {width:32px;height:32px}
   .identity {gap:9px}
@@ -543,9 +530,51 @@ main:not(.study-mode) .board-window:not(.following) .viewfinder {
   .count-button {grid-area:2/2;justify-content:start;min-height:18px}
   .count-button .progress .enso {position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%)}
   .count-button bdi {gap:.2em}
-  .lens-control {inset-inline-end:3px;top:calc(-1 * max(0px,var(--spill)) + 1px)}
 }
 @media(max-width:365px) {
   .identity {grid-template-columns:26px minmax(0,1fr);gap:0 3px}
   .count-button .progress .enso {width:26px;height:26px}
+}
+
+/* Keep pause and magnification legible outside the framing mask. */
+.play:has(.board-tools) {--rack:48px}
+.board-tools,.play-zoom {display:flex;align-items:center}
+.board-tools {
+  position:relative;z-index:1;flex:none;justify-content:space-between;
+  width:min(94vw,max(var(--board),330px));height:var(--rack);color:var(--quiet)
+}
+.board-tools .tool {min-width:38px;min-height:42px}
+.board-tools .tool svg {width:17px;height:17px}
+.board-tools .tool[data-action=study] {gap:7px;min-width:0;padding-inline:7px;font-size:14px}
+.board-tools .tool span {display:block;max-width:min(40vw,17em);white-space:normal;text-wrap:balance;line-height:1.1}
+.board-tools .tool[data-action=follow][aria-pressed=true],.board-tools .level-button {color:var(--signal)}
+.board-tools .level-button {font-size:14px;min-height:42px;padding-inline:4px;gap:4px}
+.board-tools:has(.level-button) .tool span {max-width:min(28vw,14em)}
+.summary .level-button {color:var(--signal);font-size:18px}
+.summary .level-button bdi {font-variant-numeric:tabular-nums}
+main[data-size="100"] .factors {min-width:5.4em;gap:.24em}
+main[data-size="100"]:not(.word-mode) .equation input {width:3.25em}
+main[data-size="100"] .equation {gap:.32em}
+main[data-size="100"] .studied-pair {font-size:clamp(20px,6vw,26px)}
+main[data-size="100"] .progress {letter-spacing:-.04em}
+@media(max-width:800px), (pointer:coarse) {
+  main[data-size="100"] .equation {font-size:clamp(19px,calc((96vw - 132px) / 9.65),33px)}
+  main[data-size="100"].word-mode .equation {font-size:25px}
+  .board-tools .tool[data-action=study] {font-size:13px}
+}
+@media(max-width:365px) {
+  .board-tools .tool {min-width:34px}
+  .board-tools .tool[data-action=study] {font-size:12px;padding-inline:2px}
+  main[data-size="100"] .progress {font-size:10px}
+  main[data-size="100"] .play {--board-width:88vw}
+}
+@media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
+  main[data-size="100"]:not(.study-mode) .viewfinder:has(.board-camera[data-scale="1"]) {left:-22px;padding-left:22px}
+  .play:has(.board-tools) {grid-template-rows:auto auto auto}
+  .play:has(.board-tools) .board-window {grid-area:1/1/4/2}
+  .board-tools {grid-area:1/2;align-self:end;width:100%}
+  .board-tools .tool span,.board-tools:has(.level-button) .tool span {max-width:12em;font-size:12px}
+  .play:has(.board-tools) .entry {grid-area:2/2}
+  .play:has(.board-tools) .keypad {grid-area:3/2}
+  main[data-size="100"] .equation {font-size:clamp(15px,calc((46vw - 108px)/9.6),25px)}
 }

@@ -88,3 +88,21 @@ test('a restricted service is distinct from permission, input and language error
   assert.equal(failureType('service-not-allowed'),'service')
   assert.equal(failureType('language-not-supported'),'language')
 })
+
+test('large board speech recognizes full numbers, cumulative tails and localized digits',()=>{
+  const read=speechReader('he',10000)
+  const start=result('אלף')
+  assert.deepEqual(read({results:[start]}).finals,[1000])
+  assert.deepEqual(read({results:[result('אלף ומאתיים')]}).finals,[1200])
+  assert.deepEqual(read({results:[result('אלף ומאתיים תשעת אלפים שמונה מאות ואחת')]}).finals,[9801])
+  const results=[result('תשע מאות תשעים'),partial('עשרת אלפים')]
+  assert.deepEqual(read({results}),{finals:[990],partial:10000})
+  results[1]=result('10,000.')
+  assert.deepEqual(read({results,resultIndex:1}).finals,[10000])
+  assert.deepEqual(read({results}).finals,[])
+  assert.deepEqual(speechReader('en')({results:[result('one thousand')]}).finals,[null])
+  for (const code of locales) {
+    const large=speechReader(code,10000)
+    assert.deepEqual(large({results:[result(numberPrinter(code)(9801)+'!')]}).finals,[9801],code)
+  }
+})

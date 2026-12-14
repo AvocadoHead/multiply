@@ -1,6 +1,6 @@
 import React, {useState} from 'react'
 import {Check, Copy, Flag, Trash2, Trophy, X} from 'lucide-react'
-import {duration} from './game.js'
+import {duration, side} from './game.js'
 import {Seconds} from './Clock.jsx'
 import {OnlineOptions} from './Groups.jsx'
 import {clearHistory} from './history.js'
@@ -31,15 +31,17 @@ function Share({best,label}) {
   </>
 }
 
-export default function History({language,format,t,stats,setStats,target,dismissTarget,openGroups}) {
+export default function History({language,format,t,stats,setStats,target,dismissTarget,openGroups,size=side}) {
   const [confirm,setConfirm]=useState(false)
   const [device,completed,record,recent,pairs,clear,share,goal]=progress[language] || progress.en
   const {count,best,total}=stats
   const last=stats.recent.slice(0,5)
   const longest=Math.max(1,...last.map(entry=>entry.ms))
   const date=new Intl.DateTimeFormat(language==='math'?'en':language,{day:'numeric',month:'short'})
-  return <div className="history">
-    {target && <div className="challenge-target">
+  const classic=size===side
+  return <div className="history" data-size={size}>
+    {!classic && <bdi dir="ltr">{format(size)} × {format(size)}</bdi>}
+    {classic && target && <div className="challenge-target">
       <Flag size={17}/>{goal} <Seconds ms={target} language={language}/>
       <button className="tool" aria-label={t.close} onClick={dismissTarget}><X size={15}/></button>
     </div>}
@@ -49,7 +51,7 @@ export default function History({language,format,t,stats,setStats,target,dismiss
       <div><dt><Trophy size={16}/>{record}</dt><dd>{count ? <Seconds ms={best} language={language}/> : '—'}</dd></div>
     </dl>
     {count>0 && <>
-      {Math.round(best)>0 && best<1e9 && <Share best={best} label={share}/>}
+      {classic && Math.round(best)>0 && best<1e9 && <Share best={best} label={share}/>}
       <h3>{recent}</h3>
       <ol>{last.map(({day,ms},i)=><li key={i}>
         <time dateTime={day}>{date.format(new Date(day+'T12:00:00'))}</time>
@@ -62,7 +64,7 @@ export default function History({language,format,t,stats,setStats,target,dismiss
       {confirm ? <div className="actions">
         <button onClick={()=>setConfirm(false)}>{t.cancel}</button>
         <button className="primary" data-action="confirm-clear" onClick={()=>{
-          setStats(clearHistory())
+          setStats(clearHistory(size))
           setConfirm(false)
         }}><Trash2 size={16}/>{clear}</button>
       </div> : <button className="clear-history" data-action="clear-history" onClick={()=>setConfirm(true)}>

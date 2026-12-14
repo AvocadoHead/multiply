@@ -25,16 +25,16 @@ function inspectSurface(camera) {
     for (const key of ['transform','rotate','translate']) {
       if (ink[key] !== paper[key]) issues.push(`Unsynced ${key} at ${computedOffset}`)
     }
-    const subject=tracking
-      ? camera.querySelector('td[data-row="'+camera.dataset.aim.split('-')[0]+'"][data-col="'+camera.dataset.aim.split('-')[1]+'"]')
-      : layers[0]
-    const rect = subject.getBoundingClientRect()
-    const header = document.querySelector('.masthead').getBoundingClientRect()
+    const subjects=tracking ? [...camera.querySelectorAll('td.target, td.mirror')] : layers.slice(0,1)
+    const header=document.querySelector('.masthead').getBoundingClientRect()
     const entry=document.querySelector('.entry').getBoundingClientRect()
     const board=camera.parentElement.getBoundingClientRect()
-    if (rect.left < -1 || rect.right > innerWidth + 1 || rect.top < header.bottom - 1 || rect.bottom > innerHeight + 1 ||
-        (tracking && (rect.left < board.left || rect.right > board.right || rect.bottom > entry.top && rect.right > entry.left)))
-      issues.push(`Clipped subject at ${computedOffset}: ${JSON.stringify(rect)}`)
+    for(const el of subjects) {
+      const rect=el.getBoundingClientRect()
+      if (rect.left < -1 || rect.right > innerWidth + 1 || rect.top < header.bottom - 1 || rect.bottom > innerHeight + 1 ||
+          (tracking && (rect.left < board.left-1 || rect.right > board.right+1 || rect.top<board.top-10 || rect.bottom>board.bottom+10)))
+        issues.push(`Clipped subject at ${computedOffset}: ${JSON.stringify(rect)}`)
+    }
   }
   return issues
 }
@@ -92,18 +92,25 @@ export async function checkMotion(browser, url) {
         await solve(turn)
         const frame=await camera.evaluate(settle)
         assert.equal(await camera.locator('td.fresh').count(),turn===0?1:2)
+        assert.equal(frame.aim,undefined)
+        assert.ok(Math.abs(frame.scale-1)<.01,'Pull back on a correct answer')
         if(turn<2) {
-          assert.equal(frame.aim,board.deck[turn].join('-'))
-          assert.ok(frame.scale>1.9 && frame.duration>300,JSON.stringify(frame))
+          assert.ok(frame.duration>=1200)
           assert.deepEqual(await camera.evaluate(inspectSurface), [], `Solution at ${width}px`)
-        } else assert.ok(Math.abs(frame.scale-1)<.01)
+        }
         assert.deepEqual(await typing(),fixed)
         await page.clock.fastForward(1200)
         await fresh.waitFor({state:'detached'})
+        const rest=await camera.evaluate(settle)
+        assert.ok(Math.abs(rest.scale-1)<.01 && !rest.aim,'The camera must linger on the full board')
+        await page.clock.fastForward(780)
         const next=await camera.evaluate(settle)
         if(turn<2) {
           assert.equal(next.aim,board.deck[turn+1].join('-'))
-          assert.ok(next.scale>1.45 && next.scale<frame.scale)
+          // Adjacent pairs can zoom in. Opposite corners must stay at full size.
+          if(turn===0) assert.ok(Math.abs(next.scale-1)<.01)
+          else assert.ok(next.scale>1.35)
+          assert.ok(next.duration>=1600)
           assert.deepEqual(await camera.evaluate(inspectSurface), [], `Question at ${width}px`)
         }
         if(turn===1 || turn===2) {
@@ -112,7 +119,10 @@ export async function checkMotion(browser, url) {
           if(turn===1) {
             assert.ok(Math.abs(toggled.scale-1)<.01)
             assert.deepEqual(await camera.evaluate(inspectSurface),[])
-          } else assert.ok(toggled.scale>1.45)
+          } else {
+            await page.clock.fastForward(1800)
+            assert.ok((await camera.evaluate(settle)).scale>1.35)
+          }
         }
       }
       console.log(`Passed board drift, focus and zoom cancellation at ${width}×${height}`)

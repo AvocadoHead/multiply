@@ -1,0 +1,57 @@
+/* Match the parent's easing. Keep readable numbers until their squares
+   get small enough to crossfade into the overview's ink marks. */
+@property --tile-px {syntax:"<number>";inherits:true;initial-value:1}
+.large-grid {
+  position:absolute;inset:0;
+  transition-property:--tile-px;
+  transition-duration:inherit;
+  transition-timing-function:inherit;
+  --readable:clamp(0,(var(--tile-px) - var(--detail-at)) / 7,1)
+}
+.large-grid > * {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.large-grid svg {overflow:visible;text-anchor:middle;dominant-baseline:central;font-weight:500}
+.large-map {opacity:calc(.68 * (1 - var(--readable)))}
+.large-dot {opacity:calc(1 - var(--readable))}
+.large-ink,.large-value {opacity:var(--readable)}
+.large-grid .large-ink {right:auto;bottom:auto}
+.large-mark {transform:scale(clamp(1,18 / var(--tile-px),var(--limit)))}
+.large-grid .large-glow {fill:var(--signal);opacity:.26}
+.study:not(.inspecting) .large-grid {cursor:zoom-in}
+.large-ripple {
+  background:radial-gradient(farthest-corner at bottom left,transparent 44%,var(--glow-ink) 49%,transparent 54%);
+  transform-origin:bottom left;
+  opacity:0;
+}
+.large-ripple::after {content:'';position:absolute;inset:0;background:inherit;transform-origin:inherit;transform:scale(.73)}
+@keyframes large-wave {
+  from {transform:scale(.01);opacity:0}
+  16% {opacity:.32}
+  to {transform:scale(2.9);opacity:0}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .large-ripple {animation:large-wave 2.1s ease-out both}
+  .large-grid .large-glow {transform-box:fill-box;transform-origin:center;animation:answer-light var(--answer-duration) ease-in-out both;fill-opacity:.26}
+}
+.paper-stack[data-paused] :is(.large-ripple,.large-glow) {animation-play-state:paused}
+
+/* The old 11-unit grid recedes into the lower-left 11/101 of the new one.
+   Both layers share the same origin and hand off before the first question. */
+.unfolding .origin {position:absolute;inset:0;pointer-events:none;transform-origin:bottom left}
+.unfolding .large-grid {transform-origin:bottom left}
+@media (prefers-reduced-motion:no-preference) {
+  .unfolding .large-grid svg > g {animation:show-axes 2s ease-in both}
+  .unfolding .origin {animation:fold-grid 2s cubic-bezier(.56,0,.23,1) both}
+  .unfolding .large-grid {animation:open-grid 2s cubic-bezier(.56,0,.23,1) both}
+}
+@keyframes show-axes {
+  0%,20% {opacity:0}
+  85%,100% {opacity:1}
+}
+@keyframes fold-grid {
+  0% {opacity:1;transform:scale(1)}
+  100% {opacity:0;transform:scale(calc(11 / 101))}
+}
+@keyframes open-grid {
+  0% {opacity:0;transform:scale(calc(101 / 11))}
+  100% {opacity:1;transform:scale(1)}
+}
