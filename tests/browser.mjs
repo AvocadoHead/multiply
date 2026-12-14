@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { checkInputLatency, checkSingleVoiceLatency } from './input-latency.mjs'
 import { checkMotion } from './motion.mjs'
 import { checkLevels } from './levels.mjs'
 import { checkStudy } from './study.mjs'
@@ -426,6 +427,8 @@ try {
   await checkHistory(browser, url)
   await checkLevels(browser, url)
   await checkStudy(browser, url)
+  await checkInputLatency(browser, url)
+  await checkSingleVoiceLatency(browser, url)
   await checkMotion(browser, url)
   await checkMicrophones(browser, url)
   await play(browser, url, 390, 844, 'he-IL')
