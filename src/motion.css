@@ -100,7 +100,7 @@
     animation:board-glow 2s ease-in-out var(--delay);
   }
   .celebrate :where(tr:nth-child(3n+1) td:nth-of-type(4n+1),
-                    tr:nth-child(3n+2) td:nth-of-type(4n+3))::after {
+                    tr:nth-child(3n+2) td:nth-of-type(4n+3))[data-filled=true]::after {
     content:'';
     position:absolute;
     top:8%;
