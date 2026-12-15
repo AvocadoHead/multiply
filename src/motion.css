@@ -9,12 +9,12 @@
   transition:transform 1.32s cubic-bezier(.53,0,.25,1);
 }
 .board-camera[data-aim] {transition-duration:1.85s;transition-timing-function:cubic-bezier(.58,0,.25,1)}
-.paper-stack.inspecting:not([data-dragging]) .board-camera {transition:transform .38s cubic-bezier(.38,0,.2,1)}
+.paper-stack.inspecting:not([data-dragging]) .board-camera {transition:transform .65s cubic-bezier(.42,0,.22,1)}
 .paper-stack[data-dragging] .board-camera {transition:none}
 .paper-stack:not(.finished) {touch-action:none;cursor:pointer}
 .paper-stack.inspecting {cursor:grab}
 .paper-stack[data-dragging] {cursor:grabbing}
-.paper-stack.inspecting .stock-plane {visibility:hidden}
+
 @media (max-height:510px) and (orientation:landscape) {
   .paper-stack {--board-scale:.97}
 }
@@ -31,16 +31,18 @@
   40% {transform:scale(var(--peak))}
   100% {transform:scale(1)}
 }
+/* Keep one phase for the drift. Flat mode smoothly takes its amplitude to zero. */
+@property --sway {syntax:"<number>";inherits:true;initial-value:0}
 @media (prefers-reduced-motion:no-preference) {
-  .paper-stack.tilted .stock-plane {display:block}
-  [data-theme=dark] .paper-stack.tilted .stock-plane {visibility:hidden}
-  .tilted table,.tilted .stock-plane {animation:board-drift 24s ease-in-out -3s infinite}
+  .paper-stack.tilted {--sway:1}
+  .paper-stack:not(.large) :where(table,.stock-plane) {animation:board-drift 24s ease-in-out -3s infinite}
+  [data-theme=dark] .paper-stack .stock-plane {display:block;visibility:hidden}
 }
 @keyframes board-drift {
-  0%,100% {translate:-.36% 1.1%;rotate:-.45 1 .26 1.35deg}
-  25% {translate:.18% -1.45%;rotate:1 1.15 .34 2.9deg}
-  50% {translate:.38% 1.32%;rotate:1 -.65 -.2 1.6deg}
-  75% {translate:-.22% -1.28%;rotate:1 1.15 .34 -2.7deg}
+  0%,100% {translate:calc(-.36% * var(--sway)) calc(1.1% * var(--sway));rotate:-.45 1 .26 calc(1.35deg * var(--sway))}
+  25% {translate:calc(.18% * var(--sway)) calc(-1.45% * var(--sway));rotate:1 1.15 .34 calc(2.9deg * var(--sway))}
+  50% {translate:calc(.38% * var(--sway)) calc(1.32% * var(--sway));rotate:1 -.65 -.2 calc(1.6deg * var(--sway))}
+  75% {translate:calc(-.22% * var(--sway)) calc(-1.28% * var(--sway));rotate:1 1.15 .34 calc(-2.7deg * var(--sway))}
 }
 .paper-stack {
   --glow-ink:#fff3ce;
@@ -78,35 +80,19 @@
 
 /* Lift the focus band for the whole solved board, including restored games. */
 .paper-stack:is(.finished,.study).tilted table :is(th span,td,.product) {filter:none}
-.paper-stack:is(.finished,.study).tilted .stock-plane::before {mask-image:none}
-.paper-stack:is(.finished,.study).tilted .stock-plane::after {display:none}
+
 
 /* Keep touch handling local. Only the magnified camera is cropped. */
 .paper-stack.study {touch-action:none}
-.study:not(.inspecting) .board-camera {transition-duration:.65s}
+.study:not(.inspecting) .board-camera {transition-duration:1.28s}
 .study td.mirror .product {color:var(--signal)}
 .study td.mirror::after {content:'';position:absolute;inset:6%;border-radius:50%;border:1px solid var(--guide);pointer-events:none}
 .study td.inspected {outline:1px solid var(--guide);outline-offset:-1px}
 .paper-stack.study:focus-visible {outline:1px solid var(--guide);outline-offset:4px}
-.study button.product {
-  width:100%;
-  height:100%;
-  display:flex;
-  cursor:zoom-in;
-}
-.paper-stack.study.inspecting {
-  overflow:clip;
-  cursor:grab;
-  mask-image:linear-gradient(to right,transparent,black 5%,black 95%,transparent),
-    linear-gradient(to bottom,transparent,black 5%,black 95%,transparent);
-  mask-composite:intersect;
-}
-.paper-stack.study.inspecting:focus-visible {outline-offset:-8px}
-.study.inspecting button.product {cursor:inherit}
 .study td.inspected {background-color:color-mix(in srgb,var(--signal) 12%,transparent)}
 .study td.inspected .product {color:var(--signal);font-weight:550;text-shadow:var(--lit)}
 .study.inspecting[data-dragging] {cursor:grabbing}
-.study.inspecting :is(.stock-plane,table) {transition:none}
+
 /* The same distance delay carries the crest and its quieter echo from 1 × 1.
    Only scattered squares catch a small glint at the crest. */
 @media (prefers-reduced-motion:no-preference) {
@@ -142,3 +128,22 @@
 .paper-stack[data-paused] td.fresh::before,
 .paper-stack[data-paused] td::after,
 .paper-stack[data-paused] td .product {animation-play-state:paused}
+
+.outside {opacity:.21}
+.paper-stack[data-reveal=true] td.outside {opacity:1}
+.peek,.large-peek {position:absolute;inset:0;pointer-events:none;animation:ink-in .7s ease both}
+.peek {
+  display:grid;place-items:center;color:var(--ink);font-weight:450;letter-spacing:-.035em;
+  mask-image:radial-gradient(circle var(--radius) at calc((var(--look-x) - var(--col)) * 100%) calc((var(--look-y) - var(--top)) * 100%),black 35%,#000a 68%,transparent)
+}
+.large-peek {
+  mask-image:radial-gradient(circle var(--radius) at calc(var(--look-x) * 100% / 101) calc(var(--look-y) * 100% / 101),black 35%,#000a 68%,transparent)
+}
+.large-peek canvas {position:absolute;inset:0;width:100%;height:100%}
+.paper-stack[data-reveal=true] {cursor:crosshair}
+@keyframes ink-in {from {opacity:0} to {opacity:1}}
+@media(prefers-reduced-motion:no-preference) {
+  td.mirror .array-mark {animation:ink-in .8s ease}
+  .mystery {animation:near-question 1.7s cubic-bezier(.38,0,.16,1) both}
+  @keyframes near-question {from{opacity:.36;transform:scale(.88)} to{transform:scale(1.18)}}
+}

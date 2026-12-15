@@ -73,7 +73,8 @@ function Marks({pair,format,solved,study}) {
   return (reflected ? [[a,b],[b,a]] : [[a,b]]).map(([row,col],i)=>{
     const x=col+.5, y=size-row+.5
     const kind=solved?'fresh':i?'mirror':study?'inspected':'target'
-    const label=solved||study ? format(row*col) : i ? '' : '?'
+    if(study) return <circle key={i} cx={x} cy={y} r=".46" fill="none" stroke="var(--signal)" style={{strokeWidth:.04}}/>
+    const label=solved ? format(row*col) : i ? '' : '?'
     return <g key={i} className={kind} data-row={row} data-col={col} transform={`translate(${x} ${y})`}>
       <rect x="-.49" y="-.46" width=".98" height=".92" fill="var(--stock)" className="large-value"/>
       <g className="large-mark" style={{'--limit':gap ? gap*1.35 : 7}}>
@@ -88,7 +89,7 @@ function Marks({pair,format,solved,study}) {
   })
 }
 
-const LargeGrid=memo(function LargeGrid({game,format,title,study,a,b,freshKey,celebrate,view,zoom,light}) {
+const LargeGrid=memo(function LargeGrid({game,format,title,study,a,b,freshKey,celebrate,view,zoom,light,reveal}) {
   const sheet=useRef(null)
   const [width,setWidth]=useState(0)
   const [ink,setInk]=useState('')
@@ -104,7 +105,6 @@ const LargeGrid=memo(function LargeGrid({game,format,title,study,a,b,freshKey,ce
   },[])
   const {filled,total}=useMemo(()=>{
     const filled=new Uint8Array(span*span)
-    if(study) return {filled:filled.fill(1),total:size*size}
     let total=0
     for(let i=0;i<game.times.length;i++) {
       const [r,c]=game.deck[i]
@@ -112,7 +112,8 @@ const LargeGrid=memo(function LargeGrid({game,format,title,study,a,b,freshKey,ce
       total+=r===c?1:2
     }
     return {filled,total}
-  },[game,study])
+  },[game])
+  const missing=useMemo(()=>reveal ? filled.map(n=>1-n) : null,[filled,reveal])
   const {x=0,y=0,scale=zoom||1}=view||{}
   const cell=Math.max(1,width*scale/span)
   const detail=cell>=detailAt
@@ -142,7 +143,11 @@ const LargeGrid=memo(function LargeGrid({game,format,title,study,a,b,freshKey,ce
       </g>
     </svg>
     {ink && <Overview {...{filled,ink}}/>}
-    {ink && <Detail key={study ? 'study' : 'play'} {...{filled,format,ink,pitch}} count={detail ? count : 0} left={start(x)} top={start(y)}/>}
+    {ink && <Detail {...{filled,format,ink,pitch}} count={detail ? count : 0} left={start(x)} top={start(y)}/>}
+    {ink && reveal && <div className="large-peek" aria-hidden="true">
+      <Overview filled={missing} ink={ink}/>
+      <Detail filled={missing} {...{format,ink,pitch}} count={detail ? count : 0} left={start(x)} top={start(y)}/>
+    </div>}
     <svg viewBox={box} fill="var(--signal)" aria-hidden="true">
       {current && <Marks pair={[a,b]} {...{format,study}}/>}
       {fresh && <Marks key={freshKey} pair={fresh} format={format} solved/>}

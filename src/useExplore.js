@@ -3,7 +3,7 @@ import {overview} from './camera.js'
 
 // Pan is a fraction of the paper width, measured from its centre. A pinch,
 // a wheel gesture and a tap all use the same bottom-left origin.
-export function useExplore({surface,size,study,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause,enabled}) {
+export function useExplore({surface,size,study,reveal,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause,enabled}) {
   const [view,setView]=useState(overview)
   const current=useRef(overview)
   const pointers=useRef(new Map())
@@ -19,7 +19,7 @@ export function useExplore({surface,size,study,zoom,onZoom,paused,onInspect,cell
     const edge=(scale-1)/2
     const bound=n=>Math.min(edge,Math.max(-edge,n))
     const next={scale,x:bound(x),y:bound(y)}
-    if(scale>1 && study) {
+    if(scale>1 && study && reveal) {
       next.row=selection?.row ?? clamp(size/2+next.y*span/scale)
       next.col=selection?.col ?? clamp(size/2-next.x*span/scale)
       if(next.row!==cell?.row || next.col!==cell?.col) onInspect(next.row,next.col)
@@ -45,10 +45,12 @@ export function useExplore({surface,size,study,zoom,onZoom,paused,onInspect,cell
     const {scale,row,col}=current.current
     if(zoom===1) {
       if(scale!==1) position(1,0,0)
-    } else if(study && cell && (zoom!==scale || cell.row!==row || cell.col!==col)) {
+    } else if(study && reveal && !cell) {
+      magnify(current.current,zoom/scale)
+    } else if(study && reveal && cell && (zoom!==scale || cell.row!==row || cell.col!==col)) {
       frame(zoom,cell.row,cell.col)
     } else if(zoom!==scale) magnify(current.current,zoom/scale)
-  },[zoom,cell,study])
+  },[zoom,cell,study,reveal])
 
   const handlers=useRef(null)
   useLayoutEffect(()=>{
@@ -110,6 +112,7 @@ export function useExplore({surface,size,study,zoom,onZoom,paused,onInspect,cell
   function tap(event) {
     if(event.detail && dragged.current) return
     if(!study) return onPause()
+    if(!reveal) return
     const cell=event.target.closest('td')
     const grid=event.target.closest('.large-grid')
     if(cell) frame(Math.max(detail(),zoom),Number(cell.dataset.row),Number(cell.dataset.col))
@@ -122,7 +125,7 @@ export function useExplore({surface,size,study,zoom,onZoom,paused,onInspect,cell
     surface.current.focus({preventScroll:true})
   }
   function key(event) {
-    if(!study || event.altKey || event.metaKey || event.ctrlKey) return
+    if(!study || !reveal || event.altKey || event.metaKey || event.ctrlKey) return
     const {row=size/2,col=size/2}=current.current
     const step=(r,c)=>frame(zoom===1?detail():zoom,clamp(r),clamp(c))
     switch(event.key) {

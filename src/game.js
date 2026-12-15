@@ -1,14 +1,39 @@
 export const side = 10
 export const largeSide = 100
-export const pairCount = side * (side + 1) / 2
-const largePairCount = largeSide * (largeSide + 1) / 2
+export const practiceRanges=['1-10','1-5','6-10',...Array.from({length:side},(_,i)=>(i+1)+'-'+(i+1))]
+const pairs = n => n * (n + 1) / 2
+export const pairCount = pairs(side)
+const largePairCount = pairs(largeSide)
 export const keyOf = (a, b) => Math.min(a,b) * (largeSide + 1) + Math.max(a,b)
 
-// A saved deck always contains every unordered pair, including solved ones.
-// Its length identifies the level even for saves from the original release.
+const validRange = range => Array.isArray(range) && range.length === 2 &&
+  Number.isInteger(range[0]) && Number.isInteger(range[1]) &&
+  1 <= range[0] && range[0] <= range[1] && range[1] <= side
+const excluded = ([low,high]) => side - (high - low + 1)
+
+// Pick a set of times tables. Each selected factor lights a row and a column.
+export function inRange([a,b], range) {
+  if (!range) return true
+  const [low,high] = range
+  return (low <= a && a <= high) || (low <= b && b <= high)
+}
+
+// Only the square formed by two unselected factors lies outside the exercise.
+// A full classic deck keeps its original representation without a range.
 export function boardSide(game) {
-  const length = game?.deck?.length
+  if (!Array.isArray(game?.deck)) return null
+  const {deck:{length},range} = game
+  if (range !== undefined) {
+    if (!validRange(range) || !excluded(range)) return null
+    return length === pairCount - pairs(excluded(range)) ? side : null
+  }
   return length === pairCount ? side : length === largePairCount ? largeSide : null
+}
+
+export function boardArea(game) {
+  const size = boardSide(game)
+  if (!size) return 0
+  return size ** 2 - (game.range ? excluded(game.range) ** 2 : 0)
 }
 
 export function newBoard(random = Math.random, size = side) {
@@ -24,21 +49,56 @@ export function newBoard(random = Math.random, size = side) {
   return { deck, times: [], elapsed: 0 }
 }
 
+export function newPractice(low, high, random = Math.random) {
+  const range = [low,high]
+  if (!validRange(range)) throw new RangeError('Invalid practice range')
+  const game = newBoard(random)
+  if (!excluded(range)) return game
+  return {...game, range, deck:game.deck.filter(pair => inRange(pair,range))}
+}
+
 export const total = (times) => times.reduce((sum, ms) => sum + ms, 0)
 const validTime = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
 
+function validBoard(game) {
+  const size = boardSide(game)
+  if (!size) return false
+  const {deck,times,elapsed,range} = game
+  const factor = n => Number.isInteger(n) && n >= 1 && n <= size
+  const seen = new Set()
+  for (const pair of deck) {
+    if (!Array.isArray(pair) || pair.length !== 2 || !factor(pair[0]) || !factor(pair[1]) ||
+        !inRange(pair,range)) return false
+    seen.add(keyOf(...pair))
+  }
+  return seen.size === deck.length && Array.isArray(times) && times.length <= deck.length &&
+    Array.from(times).every(validTime) && validTime(elapsed) && validTime(total(times) + elapsed)
+}
+
 export function restoreBoard(raw) {
   try {
-    const { deck, times, elapsed } = JSON.parse(raw)
-    const size = boardSide({deck})
-    if (!size || !Array.isArray(deck) ||
-        deck.some(p => !Array.isArray(p) || p.length !== 2 ||
-          p.some(n => !Number.isInteger(n) || n < 1 || n > size)) ||
-        new Set(deck.map(p => keyOf(...p))).size !== deck.length ||
-        !Array.isArray(times) || times.length > deck.length ||
-        !times.every(validTime) || !validTime(elapsed) || !validTime(total(times) + elapsed)) return null
-    return { deck, times, elapsed }
+    const game = JSON.parse(raw)
+    if (!validBoard(game)) return null
+    const {deck,times,elapsed,range} = game
+    return range ? {deck,times,elapsed,range} : {deck,times,elapsed}
   } catch { return null }
+}
+
+// The completed corner contributes both its cells and their actual solve times.
+// Retain the order of every other pair so a previously paused question survives.
+export function expandBoard(classic, existing = null, random = Math.random) {
+  if (!validBoard(classic) || boardSide(classic) !== side || classic.range ||
+      classic.times.length !== pairCount) throw new TypeError('Finish the full classic board first')
+  const large = existing ?? newBoard(random,largeSide)
+  if (!validBoard(large) || boardSide(large) !== largeSide) throw new TypeError('Invalid large board')
+  const corner = ([a,b]) => a <= side && b <= side
+  const solved = large.times.length
+  if (large.deck.slice(0,solved).filter(corner).length === pairCount) return large
+  const deck = classic.deck.concat(large.deck.filter(pair => !corner(pair)))
+  const times = classic.times.concat(large.times.filter((_,i) => !corner(large.deck[i])))
+  const elapsed = corner(large.deck[solved]) ? 0 : large.elapsed
+  if (!validTime(total(times) + elapsed)) throw new RangeError('Combined time exceeds limit')
+  return {deck,times,elapsed}
 }
 
 export function solve(board, input, elapsed) {
@@ -46,7 +106,7 @@ export function solve(board, input, elapsed) {
   const answer = boardSide(board) === largeSide ? /^[0-9]{1,5}$/ : /^[0-9]{1,3}$/
   if (!pair || !answer.test(input) || Number(input) !== pair[0]*pair[1] ||
       !validTime(elapsed) || !validTime(total(board.times) + elapsed)) return board
-  return { deck: board.deck, times: [...board.times, elapsed], elapsed: 0 }
+  return { ...board, times: [...board.times, elapsed], elapsed: 0 }
 }
 
 // Unicode decimal digits occur in ascending runs of ten, sometimes adjacent.

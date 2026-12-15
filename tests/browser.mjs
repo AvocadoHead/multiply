@@ -4,6 +4,8 @@ import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { checkMotion } from './motion.mjs'
+import { checkPauseMenu } from './pause-menu.mjs'
+import { checkTilt } from './tilt.mjs'
 import { checkLevels } from './levels.mjs'
 import { checkStudy } from './study.mjs'
 import { checkHistory } from './history-browser.mjs'
@@ -291,10 +293,14 @@ async function play(browser, url, width, height, locale, reduced = false) {
     await checkControls(page, mobile, reduced)
 
     if (width === 390) {
-      await page.locator('[data-action="help"]').tap()
+      await page.locator('[data-action=study]').tap()
+      await page.locator('[data-action=help]').tap()
       await page.locator('dialog[open] .how').waitFor()
       await capture(page, 'help')
       await page.keyboard.press('Escape')
+      await page.locator('[data-action=study]').tap()
+      await page.locator('[data-key=enter]').waitFor()
+      await page.locator('#practice-menu').waitFor({state:'hidden'})
       await checkLayout(page)
       await page.locator('[data-action="language"]').tap()
       await page.locator('dialog input').fill('français')
@@ -363,8 +369,10 @@ async function play(browser, url, width, height, locale, reduced = false) {
       await checkBoard(page, 2, filled)
       await checkLayout(page)
       await capture(page, `arabic-${width}`)
-      await page.locator('[data-action="restart"]').tap()
+      await page.locator('[data-action=study]').tap()
+      await page.locator('[data-action=restart]').tap()
       await page.locator('.actions button:not(.primary)').tap()
+      await page.locator('[data-action=study]').tap()
       await checkBoard(page, 2, filled)
       await page.locator('[data-action="clock"]').tap()
       await page.locator('.clock-panel .reset').tap()
@@ -382,21 +390,21 @@ async function play(browser, url, width, height, locale, reduced = false) {
       }
     } else {
       assert.equal(filled.size, 100)
-      const details = page.locator('.summary details')
-      assert.equal(await details.evaluate(el => el.open), false)
+      const details = page.locator('.summary .results')
+      assert.ok(await details.isVisible())
       const total=await page.evaluate(()=>Math.floor(JSON.parse(localStorage.getItem('multiply.v1.board')).times.reduce((a,b)=>a+b,0)/1000))
       const result=page.locator('.summary h2 time')
       assert.equal(await result.getAttribute('datetime'),'PT'+total+'S')
       assert.match(await result.innerText(),/second/)
-      assert.equal(await page.locator('time:visible').count(),1)
+      assert.ok(await page.locator('time:visible').count()>1)
       assert.equal(await page.locator('.finished.celebrate .product').count(),100)
       assert.equal(await page.locator('.finished .product').first().evaluate(e=>getComputedStyle(e).animationName),'board-glow')
       await capture(page, 'complete')
-      await details.locator('summary').click()
       await details.locator('li').first().waitFor()
-      assert.equal(await details.locator('li').count(), 55)
-      assert.equal((await details.innerText()).match(/\d+:\d{2}/g)?.length, 56, 'Total and 55 pair times')
-      await details.locator('summary').click()
+      assert.equal(await details.locator('li').first().getAttribute('aria-setsize'),'55')
+      const list=details.locator('.result-scroll')
+      await list.evaluate(el=>el.scrollTop=el.scrollHeight)
+      await details.locator('li[aria-posinset="55"]').waitFor()
       await page.reload()
       await page.locator('.summary h2').waitFor()
       assert.equal(await result.getAttribute('datetime'),'PT'+total+'S')
@@ -424,9 +432,11 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
   await checkGroups(browser, url)
   await checkHistory(browser, url)
+  await checkPauseMenu(browser,url)
   await checkLevels(browser, url)
   await checkStudy(browser, url)
   await checkMotion(browser, url)
+  await checkTilt(browser,url)
   await checkMicrophones(browser, url)
   await play(browser, url, 390, 844, 'he-IL')
   await play(browser, url, 320, 640, 'en-US', true)

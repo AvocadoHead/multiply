@@ -56,7 +56,7 @@ function save(size,history) {
 
 export function recordFinish(game) {
   const size = boardSide(game)
-  if (!size) return readHistory()
+  if (!size || game.range) return readHistory()
   const previous = readHistory(size)
   const {deck,times} = game
   if (!Array.isArray(times) || times.length !== deck.length ||

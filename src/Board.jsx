@@ -1,5 +1,6 @@
 import React, {memo, useLayoutEffect, useRef, useState, useEffect} from 'react'
-import {keyOf, side} from './game.js'
+import {useReveal} from './useReveal.js'
+import {keyOf, side, inRange} from './game.js'
 import LargeGrid from './LargeGrid.jsx'
 import {overview,pairFrame,frameTransform} from './camera.js'
 import {useExplore} from './useExplore.js'
@@ -75,20 +76,31 @@ function useLens(surface, tilted, a, b, paused, steady) {
   },[surface,tilted,a,b,steady])
 }
 
+// A quiet visual multiplication: every dot is visible inside the mirror cell.
+function DotArray({a,b}) {
+  const dots=[]
+  const r=Math.min(.24,Math.max(a,b)*.085)
+  for(let y=0;y<a;y++) for(let x=0;x<b;x++)
+    dots.push(<circle key={10*y+x} cx={x+.5} cy={y+.5} r={r}/>)
+  return <svg className="array-mark" viewBox={`0 0 ${b} ${a}`} aria-hidden="true">{dots}</svg>
+}
+
 // The grid only needs to repaint when the square under inspection changes.
-const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate}) {
-  const solved = !study && new Set(game.deck.slice(0,game.times.length).map(p=>keyOf(...p)))
+const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,reveal}) {
+  const solved = new Set(game.deck.slice(0,game.times.length).map(p=>keyOf(...p)))
   const heading = (n,selected) => <span className={selected ? 'selected' : ''}>{format(n)}</span>
   return <table aria-label={title} dir="ltr">
     <tbody>{rows.map(r=><tr key={r}>
       <th scope="row">{heading(r,a === r)}</th>
       {range.map(c=>{
-        const filled = study || solved.has(keyOf(r,c))
+        const filled = solved.has(keyOf(r,c))
+        const active=inRange([r,c],game.range)
         const primary = a===r && b===c
         const mirror = b===r && a===c
         const selected = study && primary
         const classes = [
           selected ? 'inspected':'',
+          active ? '' : 'outside',
           r===a && c<=b ? 'across':'',
           c===b && r<=a ? 'up':'',
           primary && !study ? 'target' : mirror && !primary ? 'mirror' : '',
@@ -97,10 +109,10 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate}
         const wave = celebrate ? {'--delay':Math.round(Math.hypot(r-1,c-1)*92)+'ms'} : undefined
         return <td key={c} data-row={r} data-col={c} className={classes} data-filled={filled}
           aria-current={selected || undefined} style={wave}>
-          {study ? <button type="button" className="product" tabIndex={-1}
-            aria-label={`${format(r)} × ${format(c)} = ${format(r*c)}`}>{format(r*c)}</button> :
-            filled ? <span className="product">{format(r*c)}</span> :
-            primary ? <span className="mystery">?</span> : mirror ? <span className="ghost"/> : null}
+          {filled ? <span className="product">{format(r*c)}</span> :
+            study ? reveal && <span className="peek" aria-hidden="true" style={{'--col':c,'--top':side-r}}>{format(r*c)}</span> :
+            primary ? <span className="mystery">?</span> : null}
+          {!study && !filled && mirror && <DotArray a={a} b={b}/>}
         </td>
       })}
     </tr>)}</tbody>
@@ -111,13 +123,13 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate}
 })
 
 const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, tilted, paused=false, celebrate=false,
-  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion}) {
+  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, reveal}) {
   const surface = useRef(null)
   const [tracked,setTracked]=useState(null)
   const large=size!==side
   const manual=zoom>1
-  const projected=tilted && !manual && !large
-  const [a,b] = study && manual && cell ? [cell.row,cell.col] : (!study && pair) || []
+  const projected=tilted && !large && !(celebrate && !study && !game.range)
+  const [a,b] = study && reveal && cell ? [cell.row,cell.col] : (!study && pair) || []
   const fresh=study ? null : solvedPair
   const freshKey=fresh && keyOf(...fresh)
   const finished=!study && !pair
@@ -126,27 +138,29 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   // then wait at full size. Rapid replies replace the pending destination
   // without blocking the next question or adding animation to a queue.
   useEffect(()=>{
-    if(!following || study || !pair || manual || !game.times.length) return
-    const delay=setTimeout(()=>setTracked(game),1750)
+    if(!following || study || !pair || manual) return
+    // Always find the very first question, even on a new board.
+    const delay=setTimeout(()=>setTracked(game),game.times.length ? 1460 : 520)
     return ()=>clearTimeout(delay)
   },[game,following,study,manual,!!pair])
-  const tracking=following && !study && pair && !fresh && (!game.times.length || tracked===game)
+  const tracking=following && !study && pair && !fresh && tracked===game
   const auto=tracking ? pairFrame(pair,size) : overview
-  const [controls,hand]=useExplore({surface,study,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause,
+  const [controls,hand]=useExplore({surface,study,reveal,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause,
     enabled:!finished,size})
+  useReveal(surface,reveal,size,cell,zoom)
   const view=manual ? hand : auto
   const framing={'--travel':frameTransform(view)}
-  useLens(surface,projected,rapid ? null : a,rapid ? null : b,paused,rapid)
+  useLens(surface,projected,rapid || study ? null : a,rapid || study ? null : b,paused,rapid || study)
   const boardClass = ['paper-stack', projected && 'tilted', finished && 'finished', finished && celebrate && 'celebrate',
     study && 'study', manual && 'inspecting', large && 'large', expansion && 'unfolding']
   return <div className="viewfinder"><div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}
-    data-zoom={zoom} aria-label={study ? title : undefined}>
+    data-zoom={zoom} data-reveal={!!reveal} style={{'--radius':21/zoom+'cqw'}} aria-label={study ? title : undefined}>
     <div className="board-camera" data-aim={!manual && tracking ? pair.join('-') : undefined}
       data-scale={view.scale} style={framing}>
       {expansion && <div className="origin" aria-hidden="true"><Grid game={expansion} format={format}/></div>}
       {!large && <div className="stock-plane" aria-hidden="true"><span/></div>}
-      {large ? <LargeGrid {...{study,game,format,title,a,b,freshKey,celebrate,view,zoom,light}}/> :
-        <Grid {...{study,game,format,title,a,b,freshKey,celebrate}}/>}
+      {large ? <LargeGrid {...{study,game,format,title,a,b,freshKey,celebrate,view,zoom,light,reveal}}/> :
+        <Grid {...{study,game,format,title,a,b,freshKey,celebrate,reveal}}/>}
     </div>
   </div></div>
 })

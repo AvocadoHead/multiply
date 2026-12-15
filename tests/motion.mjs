@@ -84,6 +84,9 @@ export async function checkMotion(browser, url) {
       }
       await camera.waitFor()
       await page.evaluate(() => document.fonts.ready)
+      await page.clock.fastForward(700)
+      const opening=await camera.evaluate(settle)
+      assert.ok(opening.scale>1.35 && opening.aim==='1-1','Zoom into the first question')
       const typing=()=>page.locator('.entry input').boundingBox()
       const fixed=await typing()
       assert.deepEqual(await camera.evaluate(inspectSurface),[])
@@ -114,7 +117,9 @@ export async function checkMotion(browser, url) {
           assert.deepEqual(await camera.evaluate(inspectSurface), [], `Question at ${width}px`)
         }
         if(turn===1 || turn===2) {
+          await page.locator('[data-action=study]').click()
           await follow.click()
+          await page.locator('[data-action=study]').click()
           const toggled=await camera.evaluate(settle)
           if(turn===1) {
             assert.ok(Math.abs(toggled.scale-1)<.01)
