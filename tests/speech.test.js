@@ -106,3 +106,17 @@ test('large board speech recognizes full numbers, cumulative tails and localized
     assert.deepEqual(large({results:[result(numberPrinter(code)(9801)+'!')]}).finals,[9801],code)
   }
 })
+
+test('a long session can fall back to one result while the service index keeps growing',()=>{
+  for(const code of ['he','ko','ar']) {
+    const read=speechReader(code)
+    const all=[]
+    for(let n=1;n<=100;n++) {
+      const item=result(spellings[code][n])
+      all.push(item)
+      const event={resultIndex:n-1,results:n<=35?all:[item]}
+      assert.deepEqual(read(event).finals,[n])
+      assert.deepEqual(read(event).finals,[])
+    }
+  }
+})

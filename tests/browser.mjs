@@ -10,6 +10,7 @@ import { checkTilt } from './tilt.mjs'
 import { checkLevels } from './levels.mjs'
 import { checkStudy } from './study.mjs'
 import { checkHistory } from './history-browser.mjs'
+import { checkCommunity } from './community-browser.mjs'
 import { checkGroups } from './groups-browser.mjs'
 import { checkMicrophones } from './microphones.mjs'
 import { locales } from '../src/i18n.js'
@@ -99,7 +100,9 @@ async function checkControls(page, mobile, reduced) {
   else await expectTilt()
 
   if (!mobile) {
-    const { x, y, width, height } = await table.boundingBox()
+    // A close-up can put the transformed paper edges off screen. Move
+    // across the visible board, even if the camera has already settled.
+    const { x, y, width, height } = await page.locator('.board-window').boundingBox()
     await page.mouse.move(x + width * .25, y + height * .25)
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.paper-stack table')).transform !== 'none')
     const initial = await table.evaluate(el => getComputedStyle(el).transform)
@@ -432,6 +435,7 @@ try {
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
   await checkGroups(browser, url)
+  await checkCommunity(browser, url)
   await checkHistory(browser, url)
   await checkPauseMenu(browser,url)
   await checkLevels(browser, url)

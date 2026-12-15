@@ -85,3 +85,11 @@ test('large spoken and written compounds preserve order, gender, and regional fo
     assert.equal(parseAnswer(raw,locale), null, raw)
   }
 })
+
+test('spoken Korean number systems and common Arabic forms',()=>{
+  for(const [input,n] of [['마흔 둘',42],['사십 이',42],['아홉',9],['일흔둘',72],
+    ['구천팔백일',9801],['천이백삼십사',1234],['만',10000]])
+    assert.equal(parseAnswer(input,'ko-KR',10000),n,input)
+  for(const [input,n] of [['اتنين',2],['تلاتة',3],['تمانية',8],['اتنين وأربعين',42],['تلاتين',30]])
+    assert.equal(parseAnswer(input,'ar-EG'),n,input)
+})

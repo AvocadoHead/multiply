@@ -503,10 +503,61 @@ async function finishByVoice(browser,url) {
   }
 }
 
+async function checkLongSpeech(browser,url,locale) {
+  const page=await browser.newPage({viewport:{width:360,height:760},locale,
+    hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (Linux; Android 14) Chrome/138.0.0.0 Mobile'})
+  const code=locale.split('-')[0]
+  const game=newBoard(()=>.999)
+  try {
+    page.setDefaultTimeout(6000)
+    await page.clock.install()
+    await page.addInitScript(simulateMicrophones,game)
+    await page.addInitScript(code=>localStorage.setItem('multiply.v1.language',code),code)
+    await page.goto(url)
+    await page.locator('[data-action=mic]').tap()
+    await page.locator('#hands-free').check()
+    await page.locator('dialog .primary').tap()
+    const starts=()=>page.evaluate(()=>window.mockMic.starts.length)
+    await page.waitForFunction(()=>window.mockMic.starts.length===1)
+    await page.evaluate(()=>window.mockMic.current.onstart())
+    for(const [i,[a,b]] of game.deck.entries()) {
+      if(i===15) {
+        await page.clock.fastForward(16000)
+        assert.equal(await starts(),1,'No automatic restart during thought')
+        await page.locator('[data-action=retry-voice]').tap()
+        assert.equal(await starts(),2)
+      }
+      if(i===33) {
+        await page.evaluate(()=>{
+          const mic=window.mockMic.current
+          mic.onspeechstart()
+          mic.onspeechend()
+        })
+        await page.clock.runFor(3400)
+        assert.equal(await starts(),3,'Unanswered speech should recover')
+      }
+      await page.clock.fastForward(3300)
+      const count=await page.evaluate(answer=>{
+        const mic=window.mockMic.current
+        mic.onspeechstart()
+        mic.final(answer)
+        if (mic.onspeechend) mic.onspeechend()
+        return Number(document.querySelector('.progress').dataset.count)
+      },spellings[code][a*b])
+      assert.equal(count,i+1,locale+' '+a+' × '+b)
+    }
+    assert.equal(await starts(),3)
+    assert.ok(await page.evaluate(locale=>window.mockMic.starts.every(s=>s.lang===locale),locale))
+    assert.equal(await page.evaluate(()=>window.mockMic.current.aborted),true)
+    console.log('Passed 55 simulated answers with quiet and stalled sessions',locale)
+  } finally {await page.close()}
+}
+
 export async function checkMicrophones(browser, url) {
   await checkVoice(browser, url, false)
   await checkVoice(browser, url, true)
   await checkLongAndroidSession(browser, url)
   await checkRapidSpeech(browser,url)
   await finishByVoice(browser,url)
+  for(const locale of ["he-IL","ko-KR","ar-EG"]) await checkLongSpeech(browser,url,locale)
 }

@@ -27,10 +27,11 @@ export function failureType(code) {
 // Detach first. A recognizer may still deliver a queued end/error after abort.
 function retire(job,abort=true) {
   clearTimeout(job.timer)
+  clearTimeout(job.idle)
   const mic=job.mic
   job.mic=null
   if(!mic) return
-  mic.onresult=mic.onnomatch=mic.onerror=mic.onend=mic.onstart=mic.onaudiostart=mic.onspeechstart=mic.onaudioend=null
+  mic.onresult=mic.onnomatch=mic.onerror=mic.onend=mic.onstart=mic.onaudiostart=mic.onspeechstart=mic.onspeechend=mic.onaudioend=null
   if(abort) {
     try {mic.abort()} catch { /* Already ended. */ }
   }
@@ -39,6 +40,7 @@ function retire(job,abort=true) {
 export function useVoice(language,onAnswer,onFailure,max=100) {
   const [listening,setListening]=useState(false)
   const [settings,setSettings]=useState(null)
+  const [quiet,setQuiet]=useState(false)
   const [partial,setPartial]=useState(null)
   const [recovering,setRecovering]=useState(false)
   const current=useRef(null)
@@ -53,6 +55,7 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
     release(job.stream)
     setPartial(null)
     setRecovering(false)
+    setQuiet(false)
     setListening(false)
   },[])
 
@@ -94,7 +97,7 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
         mic.maxAlternatives=3
         const read=speechReader(language==='math' ? mic.lang : language,max)
         const active=()=>current.current===job && job.mic===mic
-        let error,receivedNumber=false,lastPreview,startedListening=false,closing=false
+        let error,receivedNumber=false,lastPreview,startedListening=false,closing=false,pendingSpeech=false
         // Only time pending operations. A healthy, silent microphone can stay
         // open indefinitely without prompting the OS to signal a new session.
         function arm(ms,fn) {
@@ -120,12 +123,21 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
           setRecovering(true)
           job.timer=setTimeout(listen,job.failures ? 350*2**(job.failures-1) : 120)
         }
+        // A completely silent service is indistinguishable from a child
+        // thinking. Offer one-tap recovery without cycling a healthy mic.
+        function activity() {
+          if(!continuous || closing) return
+          clearTimeout(job.idle)
+          setQuiet(false)
+          job.idle=setTimeout(()=>{if(active()) setQuiet(true)},15000)
+        }
         function ready() {
           if(!active() || error || startedListening) return
           startedListening=true
           job.started=true
           setRecovering(false)
           if(continuous && !closing) clearTimeout(job.timer)
+          activity()
         }
         function requestFinal() {
           closing=true
@@ -136,12 +148,22 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
         mic.onspeechstart=()=>{
           if(!active() || error || closing) return
           ready()
-          if(continuous) arm(6500,requestFinal)
+          if(!continuous || pendingSpeech) return
+          pendingSpeech=true
+          arm(6500,requestFinal)
+        }
+        mic.onspeechend=()=>{
+          if(!active() || !continuous || error || closing || !pendingSpeech) return
+          pendingSpeech=false
+          // Speech finished but the service may never deliver the final or
+          // signal end. Ask for its final, never commit the interim ourselves.
+          arm(2600,requestFinal)
         }
         mic.onnomatch=()=>{
           if(!active() || !continuous || error || closing) return
           ready()
           clearTimeout(job.timer)
+          pendingSpeech=false
           lastPreview=undefined
           setPartial(null)
         }
@@ -154,13 +176,18 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
             // unrecognized, withdrawn or replayed result. The service is still
             // responding. Don't stop and reopen it for those events.
             if(!closing) {
-              if(preview==null) clearTimeout(job.timer)
+              if(preview==null) {
+                pendingSpeech=false
+                clearTimeout(job.timer)
+              }
               else if(finals.length || preview!==lastPreview) arm(3200,requestFinal)
             }
           }
           if(preview!==lastPreview) setPartial(preview ?? null)
           lastPreview=preview
           if(!finals.length) return
+          pendingSpeech=false
+          activity()
           for(const value of finals) {
             // A previous answer in this batch can finish the board and stop capture.
             if(!active()) break
@@ -220,5 +247,10 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
     }
     listen()
   }
-  return {available:Boolean(Recognition),listening,settings,partial,recovering,start,stop}
+  function retry() {
+    if(!current.current || !settings?.continuous || document.hidden) return
+    stop()
+    start(settings)
+  }
+  return {available:Boolean(Recognition),listening,settings,partial,recovering,quiet,retry,start,stop}
 }

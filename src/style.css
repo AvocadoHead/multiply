@@ -128,8 +128,8 @@ td[data-row="10"][data-col="10"] .product {font-size:.81em}
 .array-mark {position:absolute;inset:11%;width:78%;height:78%;fill:var(--signal);opacity:.82;pointer-events:none}
 td.mirror {background-color:color-mix(in srgb,var(--signal) 5%,transparent)}
 td.target .array-mark {opacity:0;transition:opacity .5s}
-td.target:has(.array-mark):hover .mystery {opacity:0}
-td.target:hover .array-mark {opacity:1}
+td.target:has(.array-mark):hover .mystery,.play:has(.entry.wrong) td.target:has(.array-mark) .mystery {opacity:0}
+td.target:hover .array-mark,.play:has(.entry.wrong) td.target .array-mark {opacity:1}
 td.fresh {background:var(--wash);outline:0}
 .entry {position:relative;height:var(--entry);justify-content:center;gap:clamp(10px,2.2vw,34px);direction:ltr}
 .equation {gap:.42em;font-size:clamp(30px,4.7svh,52px);font-weight:400;letter-spacing:-.035em;text-shadow:var(--imprint);line-height:1}
@@ -141,7 +141,6 @@ td.fresh {background:var(--wash);outline:0}
 }
 .equation input:focus {box-shadow:0 1px 0 var(--guide)}
 .entry .tool svg {width:23px;height:23px}
-.entry .tool[data-action=submit]:enabled {color:var(--signal)}
 .feedback {position:absolute;justify-content:center;bottom:0;left:50%;transform:translateX(-50%);gap:5px;font-size:14px;line-height:1.12;white-space:nowrap}
 .feedback.right {color:var(--correct)}
 .feedback.wrong,.entry.wrong input {color:var(--signal)}
@@ -154,8 +153,15 @@ td.fresh {background:var(--wash);outline:0}
   border-top:1px solid var(--hair);font-size:24px;font-weight:400;transition:background .24s,color .24s;
 }
 .keypad button[data-key=backspace] {grid-row:1;grid-column:6;color:var(--quiet)}
-.keypad button[data-key=enter] {color:var(--signal)}
-.keypad button[data-key=enter] svg {stroke-width:1.7}
+.keypad button[data-key=enter] {color:var(--muted)}
+.answers :is([data-key=enter],[data-action=submit]) {position:relative;isolation:isolate}
+.answers :is([data-key=enter],[data-action=submit])::before {
+  content:'';position:absolute;z-index:-1;width:40px;height:40px;border-radius:50%;
+  background:var(--signal);opacity:0;transform:scale(.8);transition:opacity .18s,transform .24s var(--ease)
+}
+.answers button:is([data-key=enter],[data-action=submit]):enabled {color:var(--stock);opacity:1}
+.answers :is([data-key=enter],[data-action=submit]):enabled::before {opacity:1;transform:none}
+.answers :is([data-key=enter],[data-action=submit]):enabled svg {stroke-width:2.5}
 .keypad button:active {background:var(--mist);color:var(--signal)}
 .show-keys .play {--keys:118px}
 .show-keys .keypad {display:grid}
@@ -344,25 +350,20 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
 .dialog-content p[role=alert] {font-size:15px;color:var(--signal)}
 .dialog-content .primary:disabled {opacity:.5}
 @media(max-width:800px), (pointer:coarse), (max-height:510px) {
-  .input-tools,.word-mode .input-tools {width:64px}
-  .entry .tool[data-action=mic] {min-width:36px}
-  .entry .tool[data-action=input] {min-width:28px}
+  .input-tools,.word-mode .input-tools {width:68px}
+  .equation + .input-tools {flex-shrink:1;min-width:44px}
+  .entry .tool:is([data-action=mic],[data-action=words],[data-action=submit]) {min-width:44px}
+  .entry .tool[data-action=input] {min-width:24px}
   .word-mode .input-tools:first-child {flex-direction:row}
   .equation {font-size:clamp(25px,min(8vw,4.9svh),42px)}
 }
-@media(max-width:375px) {
-  .input-tools,.word-mode .input-tools {width:58px}
-  .entry .tool[data-action=mic] {min-width:32px}
-  .entry .tool[data-action=input] {min-width:26px}
-}
 @media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
-  .equation {font-size:min(5.2svh,4.4vw)}
-  .input-tools,.word-mode .input-tools {width:54px}
-  .entry .tool[data-action=input] {min-width:24px}
-  .entry .tool[data-action=mic] {min-width:30px}
+  .equation {font-size:min(5.2svh,4.4vw,(46vw - 116px)/7.1)}
 }
 .equation input::placeholder {color:var(--quiet);opacity:.76}
 .feedback .reconnecting {color:var(--muted)}
+.feedback [data-action=retry-voice] {position:relative;color:var(--signal);max-width:90vw;white-space:normal}
+.feedback [data-action=retry-voice]::after {content:'';position:absolute;inset:-10px 0}
 
 /* Keep the practice board clear of sliders and numeric readouts. */
 input[type=range] {appearance:none;accent-color:var(--signal);height:40px;min-width:0;cursor:pointer;flex:1;margin:0}
@@ -559,18 +560,30 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
 @keyframes arrive {from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none}}
 .study-tools {min-height:0;padding:0;max-width:96vw;width:min(318px,91vw)}
 .practice-settings {display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
-.practice-settings .tool svg {width:17px;height:17px}
+.practice-settings .tool {min-width:44px}
+.practice-settings .tool svg {width:19px;height:19px}
 .range-picker {
   display:flex;gap:8px;align-items:center;min-height:44px;justify-content:center;
   color:var(--ink);font-size:16px;line-height:1.15
 }
 .range-picker {position:relative;flex:none;padding-inline:6px;cursor:pointer}
-.range-picker bdi {font-variant-numeric:tabular-nums}
+.range-picker :is(bdi,option) {font-variant-numeric:tabular-nums;unicode-bidi:isolate-override}
 .range-picker svg {color:var(--signal)}
 .range-picker select {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .range-picker:focus-within {outline:1px solid var(--signal)}
 .study-caption {display:grid;place-items:center;min-height:56px;width:100%;border-top:1px solid var(--hair)}
-.study-caption p {text-wrap:balance;padding-inline:4px;line-height:1.25;font-size:13px;overflow-wrap:anywhere}
+.study-caption p {text-wrap:balance;padding-inline:4px;line-height:1.25;font-size:14px;overflow-wrap:anywhere}
+.study-tools .resume {
+  min-width:55%;max-width:100%;min-height:48px;padding:6px 24px;border-radius:28px;
+  font-size:18px;font-weight:550;line-height:1.2;overflow-wrap:anywhere;
+  background:var(--signal);color:var(--stock);transition:transform .2s var(--ease)
+}
+.study-tools .resume:hover {color:var(--stock)}
+.study-tools .resume:active {transform:scale(.97)}
+.study-tools .resume:focus-visible {outline:2px solid var(--ink);outline-offset:2px}
+@media(max-width:800px), (pointer:coarse), (max-height:510px) and (min-width:560px) and (orientation:landscape) {
+  .study-tools .resume {min-height:52px;margin-top:10px}
+}
 .summary {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);grid-template-rows:minmax(0,1fr);
   gap:clamp(12px,2.5vw,32px);max-width:min(94vw,600px);padding-top:14px;
@@ -596,7 +609,7 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
   .outcome {display:flex;align-items:center;justify-content:space-between;gap:4px;text-align:start}
   .summary h2 {font-size:17px}
   .next-steps {margin-top:0}
-  .next-steps .tool,.practice-settings .tool {min-width:34px}
+  .next-steps .tool {min-width:34px}
   .practice-settings {gap:4px}
   .range-picker,.next-steps .primary {font-size:15px;gap:4px}
   .study-tools {max-width:92vw}
@@ -605,7 +618,6 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
   .console {grid-area:1/2;height:var(--board)}
   [dir=rtl] .console {direction:rtl}
   .study-tools {width:100%;max-width:100%;padding-inline:4px}
-  .practice-settings .tool {min-width:32px}
   .practice-settings {gap:3px}
   .range-picker {font-size:14px}
   .summary {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:6px}

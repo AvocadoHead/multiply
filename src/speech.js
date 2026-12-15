@@ -44,7 +44,11 @@ export function speechReader(language,max=100) {
   return ({results,resultIndex=0})=>{
     const finals=[]
     let partial
-    for(let i=resultIndex;i<results.length;i++) {
+    // Some mobile engines keep a session-wide index after restarting the
+    // result list. Recover the new slot without replaying a withdrawn tail.
+    const start=results.length && resultIndex>=results.length && resultIndex>last &&
+      results.length<=last+1 ? results.length-1 : resultIndex
+    for(let i=start;i<results.length;i++) {
       const item=results[i]
       const text=transcript(item?.[0]?.transcript)
       if(!text) continue

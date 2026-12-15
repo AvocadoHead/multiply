@@ -48,13 +48,25 @@ function lookup(text, locale) {
       add('أحد عشر', 11)
       add('اثني عشر', 12)
       add('اثنين', 2)
+      add('اتنين', 2)
+      add('اتناشر', 12)
+      add('تلاتة', 3)
+      add('تمانية', 8)
+      add('عشرين', 20)
       spellings.ar.slice(20, 100).forEach((word, i) => {
-        add(word.replace(/ون$/, 'ين').replace(/^إثنان/, 'اثنين'), 20 + i)
+        const spoken=word.replace(/ون$/, 'ين').replace(/^إثنان/, 'اثنين')
+        add(spoken, 20+i)
+        add(spoken.replace(/^اثنين/,'اتنين').replace(/ثلاث/g,'تلات').replace(/ثمان/g,'تمان'),20+i)
       })
     }
     if (locale === 'de') add('hundert', 100)
     if (locale.startsWith('zh')) add('零', 0)
-    if (locale === 'ko') add('영', 0)
+    if (locale === 'ko') {
+      add('영', 0)
+      const ones=['','하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉']
+      const tens=['','열','스물','서른','마흔','쉰','예순','일흔','여든','아흔']
+      for(let i=1;i<100;i++) add(tens[Math.floor(i/10)]+ones[i%10],i)
+    }
     dictionaries.set(locale, index)
   }
   return index.get(key(text, locale))
@@ -65,6 +77,10 @@ function lookup(text, locale) {
 // allow "אלפיים" and "אלף" to coexist without a table of 10,000 phrases.
 const english = spellings.en.slice(1, 11)
 const places = {
+  ko: {
+    thousands:['천|일천', ...spellings.ko.slice(2,10).map(n=>n+'천'), '만|일만'],
+    hundreds:['백|일백', ...spellings.ko.slice(2,10).map(n=>n+'백')]
+  },
   en: {
     join: 'and',
     thousands: ['one thousand|a thousand', ...english.slice(1).map(n=>n+' thousand')],

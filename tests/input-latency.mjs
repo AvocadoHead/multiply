@@ -95,7 +95,8 @@ export async function checkSingleVoiceLatency(browser,url) {
       window.deliverSpeech('ארבעים ושתיים',true)
     })
     await page.locator('.progress[data-count="1"]').waitFor({state:'attached'})
-    assert.equal(await input.getAttribute('placeholder'),'')
+    assert.equal(await input.getAttribute('placeholder'),'?','The next question should replace the speech preview')
+    assert.equal(await input.inputValue(),'')
     assert.equal(await mic.getAttribute('aria-pressed'),'false')
     assert.ok(await page.locator('[data-key="1"]').isEnabled())
 

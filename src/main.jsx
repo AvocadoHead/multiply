@@ -2,7 +2,7 @@ import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallbac
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Globe2, Aperture, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
-import {Flag} from 'lucide-react'
+import {Flag,RefreshCw} from 'lucide-react'
 import Round from './Round.jsx'
 import lensText from './locales/lens.js'
 import {currentChallenge} from './History.jsx'
@@ -548,7 +548,7 @@ function App() {
         </div>
         <div className="console">
           <div id="practice-menu" inert={!study}>
-            <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open}} range={game.range}/>
+            <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}} range={game.range}/>
           </div>
           {complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,restart,stats,target,otherLabel,progress,lens,zen}}
             advance={()=>choose(large || game.range?'1-10':'1-100',false)} showHistory={()=>open('history')}/> :
@@ -570,7 +570,7 @@ function App() {
                 aria-label={t.answer+' '+format(pair[0])+' × '+format(pair[1])+' = ?'} aria-invalid={wrong}
                 onFocus={e=>e.target.select()}
                 onClick={()=>voice.stop()}
-                placeholder={voice.partial!=null ? format(voice.partial) : ''}
+                placeholder={voice.partial!=null ? format(voice.partial) : words || voice.listening ? '' : '?'}
                 value={(voice.partial!=null ? '' : answer).replace(/[0-9]/g,d=>format(Number(d)))}
                 onChange={event=>{
                   voice.stop()
@@ -585,12 +585,15 @@ function App() {
                 {words?<Keyboard/>:<CaseSensitive/>}
               </Tool>
               <Tool action="submit" label={t.check} disabled={!answer} onClick={()=>press('enter')}>
-                {feedbackStyle==='right'?<Check/>:<CornerDownLeft/>}
+                {answer || feedbackStyle==='right'?<Check/>:<CornerDownLeft/>}
               </Tool>
             </div>
             <div className={'feedback '+feedbackStyle} role="status">
               {voice.recovering ? <span className="reconnecting">{voiceCopy[2]}</span> :
                 voice.listening && voice.partial!=null ? voiceCopy[2] :
+                handsFree && voice.quiet ? <button data-action="retry-voice" onClick={voice.retry}>
+                  <RefreshCw size={14}/>{t.retry} · {voiceCopy[0]}
+                </button> :
                 voice.listening && feedback==='speech' ? t.retry :
                 voice.listening && !feedback ? (handsFree ? copy[9] : voiceCopy[2]) :
                 feedback==='speech' ? voiceCopy[3] :

@@ -1,7 +1,8 @@
 import React, {useState} from 'react'
-import {Check, Copy, Flag, Trash2, Trophy, X} from 'lucide-react'
+import {Check, Copy, Earth, Flag, Trash2, Trophy, X} from 'lucide-react'
 import {duration, side} from './game.js'
 import {Seconds} from './Clock.jsx'
+import {Contact} from './Community.jsx'
 import {OnlineOptions} from './Groups.jsx'
 import {clearHistory} from './history.js'
 import progress from './locales/progress.js'
@@ -31,7 +32,7 @@ function Share({best,label}) {
   </>
 }
 
-export default function History({language,format,t,stats,setStats,target,dismissTarget,openGroups,size=side}) {
+export default function History({language,format,t,stats,setStats,target,dismissTarget,openGroups,labels,setPanel,size=side}) {
   const [confirm,setConfirm]=useState(false)
   const [device,completed,record,recent,pairs,clear,share,goal]=progress[language] || progress.en
   const {count,best,total}=stats
@@ -45,11 +46,15 @@ export default function History({language,format,t,stats,setStats,target,dismiss
       <Flag size={17}/>{goal} <Seconds ms={target} language={language}/>
       <button className="tool" aria-label={t.close} onClick={dismissTarget}><X size={15}/></button>
     </div>}
+    <small className="local-label">{device}</small>
     <dl>
       <div><dt>{completed}</dt><dd>{format(count)}</dd></div>
       <div><dt>{t.time}</dt><dd dir="ltr">{duration(total,format)}</dd></div>
       <div><dt><Trophy size={16}/>{record}</dt><dd>{count ? <Seconds ms={best} language={language}/> : '—'}</dd></div>
     </dl>
+    <button className="primary world-link" data-action="world" onClick={()=>setPanel('world')}>
+      <Earth size={18}/>{labels[0]}
+    </button>
     {count>0 && <>
       {classic && Math.round(best)>0 && best<1e9 && <Share best={best} label={share}/>}
       <h3>{recent}</h3>
@@ -71,7 +76,7 @@ export default function History({language,format,t,stats,setStats,target,dismiss
         <Trash2 size={15}/>{clear}
       </button>}
     </>}
-    <small>{device}</small>
     <OnlineOptions {...{language,openGroups}}/>
+    <Contact {...{language,labels,setPanel}}/>
   </div>
 }

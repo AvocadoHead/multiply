@@ -7,12 +7,13 @@ const saveAndLoad = game => restoreBoard(JSON.stringify(game))
 const finish = game => ({...game,times:game.deck.map((_,i)=>1000 + i)})
 const classic = finish(newBoard(ordered))
 
-test('each range covers exactly its rows and columns, counting the intersection once', () => {
+test('every table leads with a selected factor and mirrors each product once', () => {
   for (let low=1;low<=10;low++) for (let high=low;high<=10;high++) {
-    let game = newPractice(low,high)
+    let game = newPractice(low,high,ordered)
     const cells = new Set()
     assert.equal(boardSide(game),10)
     for (const [a,b] of game.deck) {
+      assert.ok(low <= a && a <= high)
       assert.ok(inRange([a,b],game.range) && inRange([b,a],game.range))
       assert.ok(!cells.has(a+','+b))
       cells.add(a+','+b)
@@ -20,20 +21,72 @@ test('each range covers exactly its rows and columns, counting the intersection 
       game = solve(game,String(a*b),500)
     }
     for (let r=1;r<=10;r++) for (let c=1;c<=10;c++) {
-      assert.equal(cells.has(r+','+c),(low<=r && r<=high) || (low<=c && c<=high))
+      const expected = low===1 && high===5 ? r<=5 && c<=5 :
+        (low<=r && r<=high) || (low<=c && c<=high)
+      assert.equal(cells.has(r+','+c),expected)
     }
     assert.equal(game.times.length,game.deck.length)
     assert.equal(boardArea(game),cells.size)
     assert.deepEqual(saveAndLoad(game),game)
   }
-  for (const range of [[1,5],[6,10]]) {
-    const game = newPractice(...range)
-    assert.equal(game.deck.length,40)
-    assert.equal(boardArea(game),75)
-    assert.deepEqual(game.range,range)
-  }
   assert.deepEqual(newPractice(1,10,ordered),newBoard(ordered))
   assert.equal(boardArea(newPractice(7,7)),19)
+})
+
+test('the lower square and upper L partition all 55 questions without overlap', () => {
+  for (const random of [ordered,()=>0]) {
+    const low = newPractice(1,5,random)
+    const high = newPractice(6,10,random)
+    assert.deepEqual(low.range,[1,5])
+    assert.deepEqual(high.range,[6,10])
+    assert.deepEqual([low.deck.length,boardArea(low)],[15,25])
+    assert.deepEqual([high.deck.length,boardArea(high)],[40,75])
+    assert.ok(low.deck.every(([a,b])=>a<=5 && b<=5))
+    assert.ok(high.deck.every(([a])=>a>=6))
+    assert.equal(new Set([...low.deck,...high.deck].map(pair=>keyOf(...pair))).size,55)
+    for (let n=1;n<=10;n++) {
+      const game = newPractice(n,n,random)
+      assert.ok(game.deck.every(([a])=>a===n))
+      assert.deepEqual(new Set(game.deck.map(([,b])=>b)),new Set([1,2,3,4,5,6,7,8,9,10]))
+    }
+  }
+})
+
+const legacyDeck = newBoard(ordered).deck.filter(([a,b])=>a<=5 || b<=5)
+const legacy = {range:[1,5],deck:legacyDeck,times:legacyDeck.map((_,i)=>i+.25),elapsed:124}
+
+test('legacy 1–5 saves retain the correct solve times and order at every possible pause', () => {
+  assert.equal(legacy.deck.length,40)
+  const keep = ([a,b]) => a<=5 && b<=5
+  for (let count=0;count<=40;count++) {
+    const game = saveAndLoad({...legacy,times:legacy.times.slice(0,count)})
+    const next = legacy.deck[count]
+    assert.deepEqual(game.deck,legacy.deck.filter(keep))
+    assert.deepEqual(game.times,legacy.times.filter((_,i)=>i<count && keep(legacy.deck[i])))
+    assert.equal(game.elapsed,next && keep(next) ? legacy.elapsed : 0)
+    if (next && keep(next)) assert.deepEqual(game.deck[game.times.length],next)
+    assert.equal(boardArea(game),25)
+    assert.deepEqual(saveAndLoad(game),game)
+  }
+})
+
+test('invalid legacy saves are rejected even when the corrupt entries would be discarded', () => {
+  const replace = pair => legacy.deck.map((p,i)=>i===5 ? pair : p)
+  for (const changes of [
+    {deck:replace([6,6])}, {deck:replace([1,7])}, {deck:replace([11,1])}, {deck:replace([1,9,10])},
+    {deck:legacy.deck.slice(1),times:[]}, {deck:newPractice(6,10,ordered).deck},
+    {times:[...legacy.times,1]}, {times:legacy.times.map((ms,i)=>i===5 ? -1 : ms)},
+    {elapsed:-1}, {range:[1,5,5]}, {range:['1',5]}
+  ]) assert.equal(saveAndLoad({...legacy,...changes}),null)
+})
+
+test('previous upper and single-table saves put the selected factor first without losing progress', () => {
+  for (const range of [[6,10],[3,3],[10,10]]) {
+    const expected = {...newPractice(...range,ordered),times:[10,20],elapsed:80}
+    const inverted = expected.deck.map(([a,b])=>b<range[0] || b>range[1] ? [b,a] : [a,b])
+    assert.notDeepEqual(inverted,expected.deck)
+    assert.deepEqual(saveAndLoad({...expected,deck:inverted}),expected)
+  }
 })
 
 test('invalid or mislabeled ranges, foreign cells and mirrored duplicates cannot be restored', () => {

@@ -18,16 +18,17 @@ function layout() {
 
 function checkRange(game,low,high) {
   assert.deepEqual(game.range,[low,high])
-  assert.equal(game.deck.length,40)
+  const square=low===1 && high===5
+  assert.equal(game.deck.length,square?15:40)
   const cells=new Set()
   for(const [a,b] of game.deck) {
     cells.add(a+','+b)
     cells.add(b+','+a)
   }
-  assert.equal(cells.size,75)
+  assert.equal(cells.size,square?25:75)
   const inside=n=>n>=low && n<=high
   for(let a=1;a<=10;a++) for(let b=1;b<=10;b++)
-    assert.equal(cells.has(a+','+b),inside(a)||inside(b),`Unexpected coverage for ${a} × ${b}`)
+    assert.equal(cells.has(a+','+b),square?inside(a)&&inside(b):inside(a)||inside(b),`Unexpected coverage for ${a} × ${b}`)
 }
 
 // Sample the actual composited mask, including the halfway point. State
@@ -61,13 +62,15 @@ export async function checkPauseMenu(browser,url) {
     const stage=page.locator('.paper-stack')
     const filled=()=>stage.locator('td[data-filled=true]').count()
     const range=page.locator('select[data-action=range]')
+    const input=page.locator('.equation input')
+    const submit=mobile ? page.locator('[data-key=enter]') : action('submit')
     const pause=async()=>{
       await press(action('study'))
       await page.locator('main.study-mode .paper-stack.study').waitFor()
       await range.waitFor()
     }
     const resume=async()=>{
-      await press(action('study'))
+      await press(action('resume'))
       await page.locator('main:not(.study-mode) .equation').waitFor()
     }
     const answer=async ([a,b])=>{
@@ -76,7 +79,6 @@ export async function checkPauseMenu(browser,url) {
         for(const digit of String(a*b)) await page.locator(`[data-key="${digit}"]`).tap()
         await page.locator('[data-key=enter]').tap()
       } else {
-        const input=page.locator('.equation input')
         await input.fill(String(a*b))
         await input.press('Enter')
       }
@@ -100,8 +102,17 @@ export async function checkPauseMenu(browser,url) {
       const steady=async phase=>assert.deepEqual(await page.evaluate(layout),fixed,`${phase} shifted at ${width}px`)
       assert.equal(await filled(),0)
       assert.equal(await action('level').count(),0)
+      assert.equal(await submit.isDisabled(),true)
+      if(mobile) await page.locator('[data-key="1"]').tap()
+      else await page.keyboard.type('1')
+      assert.equal(await submit.isEnabled(),true)
       await pause()
       await steady('Pause')
+      const play=await action('resume').boundingBox()
+      assert.ok(play.width>=100 && play.height>=44 && play.y>=fixed.paper.y+fixed.paper.height &&
+        play.y+play.height<=height,'The resume button should fit below the board')
+      assert.equal(await action('resume').innerText(),mobile?'להמשיך':'Resume')
+      assert.equal(await page.locator('.answers[inert]').count(),1)
       const stopped=await saved('board')
       assert.ok(stopped.elapsed>=3000)
       assert.equal(await range.inputValue(),'1-10')
@@ -138,8 +149,9 @@ export async function checkPauseMenu(browser,url) {
       await steady('Resume')
       assert.notEqual(await stage.getAttribute('data-reveal'),'true')
       assert.equal(await filled(),0)
+      assert.equal(await input.inputValue(),'1','Lens exploration must keep an unfinished answer')
       await page.clock.fastForward(2000)
-      await answer(board.deck[0])
+      await press(submit)
       const classic=await saved('board')
       assert.equal(classic.times.length,1)
       const delta=classic.times[0]-stopped.elapsed
@@ -152,6 +164,9 @@ export async function checkPauseMenu(browser,url) {
       await range.selectOption('1-5')
       const lower=await saved('board.1-5')
       checkRange(lower,1,5)
+      assert.equal(await page.locator('.range-picker bdi').innerText(),'1–5 × 1–5')
+      assert.equal(await stage.locator('td.outside').count(),75)
+      await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('td.outside')).opacity)<.5)
       await resume()
       await answer(lower.deck[0])
       await pause()
@@ -160,9 +175,17 @@ export async function checkPauseMenu(browser,url) {
       await range.selectOption('6-10')
       const upper=await saved('board.6-10')
       checkRange(upper,6,10)
+      assert.equal(await stage.locator('td.outside').count(),25)
       assert.equal(upper.times.length,0)
+      await resume()
+      if(mobile) await page.locator('[data-key="2"]').tap()
+      else await page.keyboard.type('2')
+      await pause()
       await range.selectOption('1-5')
       assert.deepEqual(await saved('board.1-5'),progress)
+      assert.equal(await input.inputValue(),'','A draft must stay with its own practice range')
+      await range.selectOption('6-10')
+      assert.equal(await input.inputValue(),'2','Switching back must restore the draft')
       await range.selectOption('1-10')
       await resume()
 

@@ -17,8 +17,27 @@ async function call(name,body,token) {
     }
     throw error
   }
-  if(name==='play_group') return response.json()
+  if(name==='play_group' || name==='world_board') return response.json()
 }
+
+// This capability is created only on explicit publication. Never reuse the
+// group, analytics or Google identity, and keep access for later removal.
+const worldKey='multiply.v1.world'
+export function worldRequest(action,entry={}) {
+  let device
+  try {device=localStorage.getItem(worldKey)} catch { /* browsing still works */ }
+  if(!/^[a-f0-9]{64}$/.test(device)) {
+    device=undefined
+    if(action==='share') {
+      device=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+      localStorage.setItem(worldKey,device)
+      if(localStorage.getItem(worldKey)!==device) throw new Error('Storage unavailable')
+    }
+  }
+  return call('world_board',{action,device,...entry})
+}
+
+export const sendFeedback=(category,message)=>call('send_feedback',{category,message})
 
 export function groupRequest(action,invite,device,score,token) {
   return call('play_group',{action,invite,device,score},token)

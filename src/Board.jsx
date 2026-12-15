@@ -79,10 +79,11 @@ function useLens(surface, tilted, a, b, paused, steady) {
 // A quiet visual multiplication: every dot is visible inside the mirror cell.
 function DotArray({a,b}) {
   const dots=[]
+  const grouped=n=>n+(n>5 ? .42 : 0)
   const r=Math.min(.24,Math.max(a,b)*.085)
   for(let y=0;y<a;y++) for(let x=0;x<b;x++)
-    dots.push(<circle key={10*y+x} cx={x+.5} cy={y+.5} r={r}/>)
-  return <svg className="array-mark" viewBox={`0 0 ${b} ${a}`} aria-hidden="true">{dots}</svg>
+    dots.push(<circle key={10*y+x} cx={grouped(x+1)-.5} cy={grouped(y+1)-.5} r={r}/>)
+  return <svg className="array-mark" viewBox={`0 0 ${grouped(b)} ${grouped(a)}`} aria-hidden="true">{dots}</svg>
 }
 
 // The grid only needs to repaint when the square under inspection changes.

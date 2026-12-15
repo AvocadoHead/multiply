@@ -133,7 +133,8 @@
    The same wave passes through the labels and the large-board canvas. */
 @property --spread {syntax:"<number>";inherits:true;initial-value:0}
 .outside {opacity:.21}
-.paper-stack.study td.outside {opacity:1}
+.paper-stack.study td.outside {opacity:.34}
+.paper-stack.study td.outside:is(.inspected,.mirror) {opacity:1}
 .paper-stack.study {
   --spread:0;
   cursor:crosshair

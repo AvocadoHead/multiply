@@ -1,0 +1,158 @@
+import React, {useEffect, useMemo, useState} from 'react'
+import {ArrowUpRight, Check, MessageCircle, RefreshCw, Trophy} from 'lucide-react'
+import {readHistory} from './history.js'
+import {worldRequest, sendFeedback} from './online.js'
+import {regions} from './regions.js'
+import {duration} from './game.js'
+import Privacy from './Privacy.jsx'
+import './community.css'
+
+export function Contact({language,labels,setPanel}) {
+  return <footer className="contact">
+    <button data-action="feedback" onClick={()=>setPanel('feedback')}><MessageCircle size={16}/>{labels[5]}</button>
+    <a href="https://avocadohead.github.io/Eyal-Izenman-Showreel-Portfolio-Website-2026/"
+      target="_blank" rel="noopener noreferrer" data-action="portfolio">
+      {language==='he'?'איל איזנמן':'Eyal Izenman'}<ArrowUpRight size={14}/>
+    </a>
+  </footer>
+}
+
+const personal=/@|https?:\/\/|www\.|\d(?:[ .()-]*\d){6}/i
+export function Feedback({language,labels}) {
+  const [category,choose]=useState('bug')
+  const [message,write]=useState('')
+  const [status,setStatus]=useState('idle')
+  const busy=status==='sending'
+  const text=message.trim()
+  async function submit(event) {
+    event.preventDefault()
+    if(!text || busy || personal.test(text)) return
+    setStatus('sending')
+    try {
+      await sendFeedback(category,text)
+      write('')
+      setStatus('sent')
+    } catch {setStatus('failed')}
+  }
+  if(status==='sent') return <p className="thanks" role="status"><Check/>{labels[11]}</p>
+  return <form className="community note" aria-busy={busy} onSubmit={submit}>
+    <div className="kinds">
+      {['bug','idea'].map((kind,i)=><button key={kind} type="button" data-kind={kind}
+        aria-pressed={category===kind} disabled={busy} onClick={()=>choose(kind)}>{labels[6+i]}</button>)}
+    </div>
+    <label>{labels[8]}
+      <textarea dir="auto" maxLength={500} rows={5} value={message} required disabled={busy}
+        autoComplete="off" onChange={event=>write(event.target.value)} aria-invalid={personal.test(text)}/>
+    </label>
+    <small className={personal.test(text)?'warning':''}>{labels[9]}</small>
+    <button className="publish" data-action="send-feedback" disabled={!text || busy || personal.test(text)}>
+      {busy?'…':status==='failed'?labels[14]:labels[10]}
+    </button>
+    <Privacy language={language}/>
+  </form>
+}
+
+function countryNames(language) {
+  const locale=language==='math'?'en':language
+  const names=new Intl.DisplayNames(locale,{type:'region'})
+  const compare=new Intl.Collator(locale).compare
+  return new Map(regions.map(code=>[code,names.of(code)]).sort((a,b)=>compare(a[1],b[1])))
+}
+
+function Identity({player,countries}) {
+  const {nickname,country,number}=player
+  return <span className="player">
+    <bdi>{nickname || 'Multiplyer'+(number??'…')}</bdi>
+    {country && <small>{countries.get(country)}</small>}
+  </span>
+}
+
+function Score({ms,format}) {
+  return <bdi className="score" dir="ltr">{duration(ms,format)}<small>.{String(ms%1000).padStart(3,'0').replace(/\d/g,n=>format(Number(n)))}</small></bdi>
+}
+
+function Entry({best,me,countries,labels,format,busy,request}) {
+  const [name,setName]=useState(me?.nickname||'')
+  const [country,setCountry]=useState(me?.country||'')
+  const nickname=name.trim().normalize('NFC')
+  const invalid=nickname && (!/^[\p{L}\p{N}_-]{1,18}$/u.test(nickname) || /\d{5}|^(multiplyer|multiplier)\d+$/i.test(nickname))
+  const entry={nickname:nickname||null,country:country||null,score:best}
+  const changed=!me || best<me.best || me.nickname!==entry.nickname || me.country!==entry.country
+  return <form className="world-entry" onSubmit={event=>{
+    event.preventDefault()
+    if(changed && !invalid && !busy) request('share',entry)
+  }}>
+    <small>{labels[4]} {labels[19]}</small>
+    <div className="player-details">
+      <label>{labels[16]}
+        <input dir="auto" autoComplete="off" spellCheck="false" value={name} maxLength={18}
+          placeholder={me?'Multiplyer'+me.number:'Multiplyer…'} aria-invalid={!!invalid}
+          onChange={event=>setName(event.target.value)}/>
+      </label>
+      <label>{labels[17]}
+        <select value={country} onChange={event=>setCountry(event.target.value)}>
+          <option value="">—</option>
+          {Array.from(countries,([code,label])=><option key={code} value={code}>{label}</option>)}
+        </select>
+      </label>
+    </div>
+    {invalid && <small className="warning" role="alert">A–Z · 0–9 · _ · –</small>}
+    <div className="preview">
+      <Identity player={{...entry,number:me?.number}} countries={countries}/>
+      <Score ms={best} format={format}/>
+    </div>
+    <button className="publish" data-action="share-world" disabled={busy || !!invalid || !changed}>
+      {!changed && <Check size={18}/>}{!changed?labels[11]:me?labels[18]:labels[1]}
+    </button>
+  </form>
+}
+
+export function World({language,format,labels}) {
+  const [table,setTable]=useState(null)
+  const [busy,setBusy]=useState(true)
+  const [error,setError]=useState(false)
+  const [editing,setEditing]=useState(false)
+  const [local]=useState(()=>Math.round(readHistory().best))
+  const countries=useMemo(()=>countryNames(language),[language])
+  async function request(action,entry) {
+    setBusy(true)
+    setError(false)
+    try {
+      const next=await worldRequest(action,entry)
+      setTable(next)
+      setEditing(false)
+    } catch {setError(true)}
+    finally {setBusy(false)}
+  }
+  useEffect(()=>{request('list')},[])
+  const me=table?.me
+  const best=local>=11000 && local<1e9 ? Math.min(local,me?.best??Infinity) : me?.best
+  return <div className="community world" aria-busy={busy}>
+    <div className="world-head">
+      <span>{labels[3]}</span>
+      <button className="tool" data-action="refresh-world" disabled={busy || editing}
+        aria-label={labels[18]} onClick={()=>request('list')}><RefreshCw size={17}/></button>
+    </div>
+    {busy && !table && <p role="status">…</p>}
+    {error && <p role="alert">{labels[14]}</p>}
+    {table && <>
+      {me && !editing && <p className="rank" role="status"><Trophy size={19}/>{labels[15]} · {format(me.rank)}</p>}
+      {best && (editing ?
+        <Entry {...{best,me,countries,labels,format,busy,request}}/> :
+        <button className="publish" data-action="open-entry" disabled={busy} onClick={()=>setEditing(true)}>
+          {me?labels[18]:labels[1]}<Score ms={best} format={format}/>
+        </button>)}
+      {me && <button className="unshare" data-action="remove-world" disabled={busy} onClick={()=>request('remove')}>{labels[2]}</button>}
+      {table.players.length===0 ? <p className="empty">{labels[12]}</p> :
+        <ol className="leaders">
+          {table.players.concat(me && !table.players.some(p=>p.number===me.number)?[me]:[]).map(player=>
+            <li key={player.number} aria-current={me?.number===player.number?'true':undefined}>
+              <bdi>{format(player.rank)}</bdi>
+              <Identity {...{player,countries}}/>
+              <Score ms={player.best} format={format}/>
+            </li>)}
+        </ol>}
+    </>}
+    <Privacy language={language}/>
+  </div>
+}

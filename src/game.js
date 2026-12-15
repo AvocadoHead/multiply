@@ -10,22 +10,27 @@ const validRange = range => Array.isArray(range) && range.length === 2 &&
   Number.isInteger(range[0]) && Number.isInteger(range[1]) &&
   1 <= range[0] && range[0] <= range[1] && range[1] <= side
 const excluded = ([low,high]) => side - (high - low + 1)
+const smallSquare = ([low,high]) => low === 1 && high === 5
+const selected = (n,[low,high]) => low <= n && n <= high
+const touchesRange = ([a,b],range) => selected(a,range) || selected(b,range)
+const orient = (pair,range) => selected(pair[0],range) ? pair : [pair[1],pair[0]]
 
-// Pick a set of times tables. Each selected factor lights a row and a column.
-export function inRange([a,b], range) {
+// Beginners practise the lower-left square. The upper tables cover its
+// complement, and a single table still includes all ten multipliers.
+export function inRange(pair, range) {
   if (!range) return true
-  const [low,high] = range
-  return (low <= a && a <= high) || (low <= b && b <= high)
+  if (smallSquare(range)) return selected(pair[0],range) && selected(pair[1],range)
+  return touchesRange(pair,range)
 }
 
-// Only the square formed by two unselected factors lies outside the exercise.
 // A full classic deck keeps its original representation without a range.
 export function boardSide(game) {
   if (!Array.isArray(game?.deck)) return null
   const {deck:{length},range} = game
   if (range !== undefined) {
     if (!validRange(range) || !excluded(range)) return null
-    return length === pairCount - pairs(excluded(range)) ? side : null
+    const expected = smallSquare(range) ? pairs(5) : pairCount - pairs(excluded(range))
+    return length === expected ? side : null
   }
   return length === pairCount ? side : length === largePairCount ? largeSide : null
 }
@@ -33,7 +38,8 @@ export function boardSide(game) {
 export function boardArea(game) {
   const size = boardSide(game)
   if (!size) return 0
-  return size ** 2 - (game.range ? excluded(game.range) ** 2 : 0)
+  if (!game.range) return size ** 2
+  return smallSquare(game.range) ? 5 ** 2 : size ** 2 - excluded(game.range) ** 2
 }
 
 export function newBoard(random = Math.random, size = side) {
@@ -54,21 +60,23 @@ export function newPractice(low, high, random = Math.random) {
   if (!validRange(range)) throw new RangeError('Invalid practice range')
   const game = newBoard(random)
   if (!excluded(range)) return game
-  return {...game, range, deck:game.deck.filter(pair => inRange(pair,range))}
+  const deck = game.deck.filter(pair => inRange(pair,range)).map(pair => orient(pair,range))
+  return {...game,range,deck}
 }
 
 export const total = (times) => times.reduce((sum, ms) => sum + ms, 0)
 const validTime = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
 
-function validBoard(game) {
-  const size = boardSide(game)
+function validBoard(game, legacy = false) {
+  const size = legacy ? side : boardSide(game)
   if (!size) return false
   const {deck,times,elapsed,range} = game
   const factor = n => Number.isInteger(n) && n >= 1 && n <= size
+  const accepts = legacy ? touchesRange : inRange
   const seen = new Set()
   for (const pair of deck) {
     if (!Array.isArray(pair) || pair.length !== 2 || !factor(pair[0]) || !factor(pair[1]) ||
-        !inRange(pair,range)) return false
+        !accepts(pair,range)) return false
     seen.add(keyOf(...pair))
   }
   return seen.size === deck.length && Array.isArray(times) && times.length <= deck.length &&
@@ -78,9 +86,20 @@ function validBoard(game) {
 export function restoreBoard(raw) {
   try {
     const game = JSON.parse(raw)
-    if (!validBoard(game)) return null
     const {deck,times,elapsed,range} = game
-    return range ? {deck,times,elapsed,range} : {deck,times,elapsed}
+    // Old 1–5 saves included every pair touching a low factor. Validate
+    // all forty entries and their times before dropping any mixed pairs.
+    const legacy = validRange(range) && smallSquare(range) && Array.isArray(deck) &&
+      deck.length === pairCount - pairs(excluded(range))
+    if (!validBoard(game,legacy)) return null
+    if (!range) return {deck,times,elapsed}
+    if (legacy) {
+      const keep = pair => inRange(pair,range)
+      const next = deck[times.length]
+      return {range, deck:deck.filter(keep), times:times.filter((_,i) => keep(deck[i])),
+        elapsed:next && keep(next) ? elapsed : 0}
+    }
+    return {deck:deck.map(pair => orient(pair,range)),times,elapsed,range}
   } catch { return null }
 }
 
