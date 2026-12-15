@@ -21,7 +21,14 @@ async function testTilt() {
   for(const a of drift) {a.pause();a.currentTime=3000}
   for(const layer of [sheet,table,stock]) for(const t of moves(layer)) t.finish()
   const tracking=moves(camera)[0]
-  if(tracking) { tracking.pause();tracking.currentTime=880 }
+  if(!tracking) throw new Error('Missing zoom animation')
+  tracking.pause()
+  // Check the painted width, not just the camera destination.
+  const sample=ms=>{
+    tracking.currentTime=ms
+    return camera.getBoundingClientRect().width/sheet.getBoundingClientRect().width
+  }
+  const approach=[0,180,470,880].map(sample)
   const checks=[]
   for(const on of [false,true]) {
     const original=point()
@@ -41,7 +48,7 @@ async function testTilt() {
       late:distance(frames.at(-2).at,point()),total:distance(point(),original),
       duration:traveling.map(a=>a.effect.getTiming().duration),frames})
   }
-  return {checks,zoom:camera.getBoundingClientRect().width/sheet.clientWidth}
+  return {checks,approach}
 }
 
 export async function checkTilt(browser,url) {
@@ -61,8 +68,10 @@ export async function checkTilt(browser,url) {
       await page.goto(url)
       await page.locator('.board-camera[data-aim="6-7"]').waitFor()
       assert.equal(await page.locator('td.mirror .array-mark circle').count(),42)
-      const {checks,zoom}=await page.evaluate(testTilt)
-      assert.ok(zoom>1.01)
+      const {checks,approach}=await page.evaluate(testTilt)
+      assert.ok(Math.abs(approach[0]-1)<.01 && approach[1]>1 && approach[1]<1.18)
+      assert.ok(approach[2]>1.3 && approach[2]<approach[3] && approach[3]>1.8)
+      console.log(width+'px actual zoom at 0/180/470/880 ms: '+approach.map(n=>n.toFixed(2)).join('/'))
       for(const c of checks) {
         assert.equal(c.duration.length,3,JSON.stringify(c))
         assert.ok(c.duration.every(d=>d>1200))

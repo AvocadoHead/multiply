@@ -6,9 +6,9 @@
   isolation:isolate;
   --answer-duration:.9s;
   transform:var(--travel,translate3d(0,0,0) scale(1));
-  transition:transform 1.32s cubic-bezier(.53,0,.25,1);
+  transition:transform .68s cubic-bezier(.43,0,.26,1);
 }
-.board-camera[data-aim] {transition-duration:1.85s;transition-timing-function:cubic-bezier(.58,0,.25,1)}
+.board-camera[data-aim] {transition-duration:1.46s;transition-timing-function:cubic-bezier(.36,0,.2,1)}
 .paper-stack.inspecting:not([data-dragging]) .board-camera {transition:transform .65s cubic-bezier(.42,0,.22,1)}
 .paper-stack[data-dragging] .board-camera {transition:none}
 .paper-stack:not(.finished) {touch-action:none;cursor:pointer}
@@ -84,7 +84,7 @@
 
 /* Keep touch handling local. Only the magnified camera is cropped. */
 .paper-stack.study {touch-action:none}
-.study:not(.inspecting) .board-camera {transition-duration:1.28s}
+.paper-stack:is(.study,.finished):not(.inspecting) .board-camera {transition-duration:1.2s}
 .study td.mirror .product {color:var(--signal)}
 .study td.mirror::after {content:'';position:absolute;inset:6%;border-radius:50%;border:1px solid var(--guide);pointer-events:none}
 .study td.inspected {outline:1px solid var(--guide);outline-offset:-1px}
@@ -129,21 +129,56 @@
 .paper-stack[data-paused] td::after,
 .paper-stack[data-paused] td .product {animation-play-state:paused}
 
+/* One continuous aperture, measured in the paper's coordinate system.
+   The same wave passes through the labels and the large-board canvas. */
+@property --spread {syntax:"<number>";inherits:true;initial-value:0}
 .outside {opacity:.21}
-.paper-stack[data-reveal=true] td.outside {opacity:1}
-.peek,.large-peek {position:absolute;inset:0;pointer-events:none;animation:ink-in .7s ease both}
+.paper-stack.study td.outside {opacity:1}
+.paper-stack.study {
+  --spread:0;
+  cursor:crosshair
+}
+.paper-stack[data-open=true] {
+  --spread:1;
+  transition-duration:.5s,1.34s,1.28s;
+}
+.study td {transition:opacity .48s,filter .45s,background-color .55s}
+.peek,.large-peek {
+  position:absolute;inset:0;pointer-events:none;
+  --radius:calc(var(--lens) + var(--spread) * var(--reach,135cqw));
+  --front:calc(var(--radius) - var(--edge-width));
+  mask-image:radial-gradient(circle at var(--x) var(--y),black var(--front),transparent var(--radius));
+  animation:ink-in .65s ease both;
+}
 .peek {
   display:grid;place-items:center;color:var(--ink);font-weight:450;letter-spacing:-.035em;
-  mask-image:radial-gradient(circle var(--radius) at calc((var(--look-x) - var(--col)) * 100%) calc((var(--look-y) - var(--top)) * 100%),black 35%,#000a 68%,transparent)
+  --x:calc((var(--look-x) - var(--col)) * 100%);
+  --y:calc((var(--look-y) - var(--top)) * 100%);
 }
-.large-peek {
-  mask-image:radial-gradient(circle var(--radius) at calc(var(--look-x) * 100% / 101) calc(var(--look-y) * 100% / 101),black 35%,#000a 68%,transparent)
-}
+.large-peek {--x:calc(var(--look-x) * 100% / 101);--y:calc(var(--look-y) * 100% / 101)}
 .large-peek canvas {position:absolute;inset:0;width:100%;height:100%}
-.paper-stack[data-reveal=true] {cursor:crosshair}
+.paper-stack:not(.study) :is(.peek,.large-peek) {animation:ink-out .3s ease both}
+@keyframes ink-out {from {opacity:1} to {opacity:0}}
 @keyframes ink-in {from {opacity:0} to {opacity:1}}
 @media(prefers-reduced-motion:no-preference) {
-  td.mirror .array-mark {animation:ink-in .8s ease}
-  .mystery {animation:near-question 1.7s cubic-bezier(.38,0,.16,1) both}
-  @keyframes near-question {from{opacity:.36;transform:scale(.88)} to{transform:scale(1.18)}}
+  /* Two faint, feathered crests. No per-frame DOM writes or per-cell timers. */
+  [data-open=true] :is(.peek,.large-peek)::after {
+    content:'';position:absolute;inset:0;
+    --echo:calc(var(--front) - var(--edge-width)*.8);
+    --sheen:color-mix(in srgb,var(--signal) 13%,transparent);
+    background:radial-gradient(circle at var(--x) var(--y),
+      transparent calc(var(--echo) - var(--edge-width)*.32),
+      var(--sheen) var(--echo),
+      transparent calc(var(--echo) + var(--edge-width)*.31),
+      var(--sheen) var(--front),
+      transparent var(--radius));
+    animation:crest 1.28s ease both;
+  }
+  @keyframes crest {0%,100%{opacity:0} 16%,58%{opacity:1}}
+  td.mirror .array-mark {animation:ink-in .65s ease}
+  .mystery {animation:near-question 1.08s cubic-bezier(.38,0,.16,1) both}
+  @keyframes near-question {from{opacity:.48;transform:scale(.86)} to{transform:scale(1.24)}}
+}
+@media(prefers-reduced-motion:reduce) {
+  .paper-stack:not(.study) :is(.peek,.large-peek) {display:none}
 }

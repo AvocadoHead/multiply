@@ -1,6 +1,6 @@
 import React from 'react'
 import {practiceRanges as ranges} from './game.js'
-import {Minus, Plus, Scan, ArrowLeftRight, Eye, EyeOff, ChevronDown, CircleHelp, RotateCcw, Focus} from 'lucide-react'
+import {ArrowLeftRight, ChevronDown, CircleHelp, RotateCcw} from 'lucide-react'
 
 function Factor({size,value,format,label,change}) {
   return <label className="factor">
@@ -16,9 +16,7 @@ const labelFor=(value,format)=>{
   return a===b ? format(a)+' × …' : format(a)+'–'+format(b)
 }
 
-export default function StudyTools({labels,zen,zoom,setZoom,format,cell,inspect,size,reach,increment,range,
-  lens,reveal,setReveal,choose,unlocked,t,open,following,toggleFollow}) {
-  const show=lens[reveal?4:1]
+export default function StudyTools({labels,format,cell,inspect,size,range,lens,ripple,choose,unlocked,t,open}) {
   const value=size===100?'1-100':range?.join('-')||'1-10'
   return <section className="study-tools" aria-label={labels[0]}>
     <div className="practice-settings">
@@ -32,14 +30,11 @@ export default function StudyTools({labels,zen,zoom,setZoom,format,cell,inspect,
           {(unlocked ? [...ranges,'1-100'] : ranges).map(v=><option key={v} value={v}>{labelFor(v,format)}</option>)}
         </select>
       </label>
-      <button className="reveal" data-action="reveal" aria-pressed={reveal} onClick={()=>setReveal(!reveal)}>
-        {reveal?<EyeOff size={17}/>:<Eye size={17}/>}{show}
-      </button>
       <button className="tool" data-action="restart" aria-label={t.restart} title={t.restart} onClick={()=>open('restart')}><RotateCcw/></button>
       <button className="tool" data-action="help" aria-label={t.help} title={t.help} onClick={()=>open('help')}><CircleHelp/></button>
     </div>
     <div className="study-caption">
-      {reveal && zoom>1 && cell ?
+      {cell ?
         <div dir="ltr" className="studied-pair">
           <Factor size={size} value={cell.row} format={format} label={'? × '+format(cell.col)} change={row=>inspect(row,cell.col)}/>
           <button data-action="swap" disabled={cell.row===cell.col}
@@ -49,19 +44,7 @@ export default function StudyTools({labels,zen,zoom,setZoom,format,cell,inspect,
           <Factor size={size} value={cell.col} format={format} label={format(cell.row)+' × ?'} change={col=>inspect(cell.row,col)}/>{' = '}
           <strong aria-live="polite">{format(cell.row*cell.col)}</strong>
         </div>
-        : <p>{reveal?zen[5]:<>{lens[2]} · <bdi dir="ltr">{labelFor(value,format)}</bdi></>}</p>}
-    </div>
-    <div dir="ltr" className="zoom-tools">
-      <button className="tool" data-action="zoom-out" disabled={zoom<=1} aria-label={labels[3]} title={labels[3]}
-        onClick={()=>setZoom(Math.max(1,zoom-increment))}><Minus/></button>
-      <input type="range" min="1" max={reach} step=".01" value={zoom} aria-label={labels[2]}
-        aria-valuetext={format(Math.round(zoom*100))+'%'} onChange={event=>setZoom(event.target.valueAsNumber)}/>
-      <button className="tool" data-action="zoom-in" disabled={zoom>=reach} aria-label={labels[2]} title={labels[2]}
-        onClick={()=>setZoom(Math.min(reach,zoom+increment))}><Plus/></button>
-      <button className="tool" data-action="fit" disabled={zoom===1} aria-label={labels[4]} title={labels[4]}
-        onClick={()=>setZoom(1)}><Scan/></button>
-      <button className="tool" data-action="follow" aria-pressed={following} aria-label={zen[4]} title={zen[4]}
-        onClick={toggleFollow}><Focus/></button>
+        : <p>{lens[ripple?4:1]}</p>}
     </div>
   </section>
 }

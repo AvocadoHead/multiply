@@ -246,7 +246,7 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   inherits:true;
   initial-value:0px;
 }
-.paper-stack {transition:--plane-shift .5s var(--ease),--sway 1.34s cubic-bezier(.49,0,.24,1)}
+.paper-stack {transition:--plane-shift .5s var(--ease),--sway 1.34s cubic-bezier(.49,0,.24,1),--spread .76s cubic-bezier(.36,0,.32,1)}
 .stock-plane,table {transform:var(--pose,none);transition:transform 1.34s cubic-bezier(.49,0,.24,1)}
 .stock-plane {display:none;position:absolute;inset:0;z-index:-2;pointer-events:none}
 [data-theme=light] .stock-plane {display:block}
@@ -381,18 +381,12 @@ input[type=range]::-moz-range-thumb {border:0;background:var(--signal);width:14p
   max-width:min(94vw,540px);min-height:var(--entry);display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:5px;padding-top:14px;font-size:14px;color:var(--quiet);text-align:center
 }
-.zoom-tools {display:flex;align-items:center;max-width:100%;width:min(85vw,320px)}
-.zoom-tools .tool {min-width:44px}
-.zoom-tools [data-action=fit] {margin-left:8px}
 .study-tools p {min-height:30px;display:flex;align-items:center;justify-content:center}
 .study-tools .studied-pair {color:var(--ink)}
 .studied-pair strong {color:var(--signal);font-weight:500}
 @media(max-width:550px) {
   nav .tool,nav .tool[data-action=language] {min-width:clamp(30px,9.55vw,44px)}
   .study-tools {font-size:13px;padding-inline:8px}
-}
-@media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
-  .zoom-tools {width:100%}
 }
 
 /* The pair counter opens a private device history. */
@@ -478,7 +472,7 @@ main .viewfinder {
     linear-gradient(90deg,rgba(0,0,0,calc(1 - var(--edge))),black 6%,black 94%,rgba(0,0,0,calc(1 - var(--edge))));
   mask-composite:intersect
 }
-main .viewfinder:has(.board-camera[data-scale="1"]) {--edge:0}
+main .viewfinder:has(.board-camera[data-scale="1"]) {--edge:0;transition-duration:.64s}
 .following .board-camera {will-change:transform}
 @media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
   .board-window {--spill:10px;--fade:28px}
@@ -555,29 +549,28 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
   align-items:center;justify-content:center
 }
 .answers,#practice-menu {display:flex;flex-direction:column}
-.answers {transition:opacity .36s ease,visibility .36s}
-.answers[inert] {opacity:0;visibility:hidden;pointer-events:none}
+/* On resume, restore focusability in the same frame as the first key. */
+.answers {transition:opacity .36s ease}
+.answers[inert] {opacity:0;visibility:hidden;pointer-events:none;transition:opacity .36s ease,visibility .36s}
 .summary,.study-caption > * {animation:arrive .54s var(--ease) both}
 #practice-menu {transition:opacity .4s var(--ease),transform .54s var(--ease),display .4s allow-discrete}
 #practice-menu[inert] {display:none;opacity:0;transform:translateY(6px)}
 @starting-style {#practice-menu:not([inert]) {opacity:0;transform:translateY(6px)}}
 @keyframes arrive {from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none}}
-.study-tools {min-height:0;padding:0;max-width:96vw;width:min(386px,96vw)}
+.study-tools {min-height:0;padding:0;max-width:96vw;width:min(318px,91vw)}
 .practice-settings {display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
-.practice-settings .tool svg,.zoom-tools .tool svg {width:17px;height:17px}
-.range-picker,.reveal {
+.practice-settings .tool svg {width:17px;height:17px}
+.range-picker {
   display:flex;gap:8px;align-items:center;min-height:44px;justify-content:center;
   color:var(--ink);font-size:16px;line-height:1.15
 }
 .range-picker {position:relative;flex:none;padding-inline:6px;cursor:pointer}
 .range-picker bdi {font-variant-numeric:tabular-nums}
-.range-picker svg,.reveal[aria-pressed=true],.zoom-tools [aria-pressed=true] {color:var(--signal)}
+.range-picker svg {color:var(--signal)}
 .range-picker select {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .range-picker:focus-within {outline:1px solid var(--signal)}
-.reveal {flex:1;text-wrap:balance;overflow-wrap:anywhere}
-.study-caption {display:grid;place-items:center;height:56px;width:100%;border-block:1px solid var(--hair)}
-.study-caption p {gap:.35em;padding-inline:4px;line-height:1.25;font-size:13px;overflow-wrap:anywhere}
-.zoom-tools {width:100%}
+.study-caption {display:grid;place-items:center;min-height:56px;width:100%;border-top:1px solid var(--hair)}
+.study-caption p {text-wrap:balance;padding-inline:4px;line-height:1.25;font-size:13px;overflow-wrap:anywhere}
 .summary {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);grid-template-rows:minmax(0,1fr);
   gap:clamp(12px,2.5vw,32px);max-width:min(94vw,600px);padding-top:14px;
@@ -605,7 +598,7 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
   .next-steps {margin-top:0}
   .next-steps .tool,.practice-settings .tool {min-width:34px}
   .practice-settings {gap:4px}
-  .reveal,.range-picker,.next-steps .primary {font-size:15px;gap:4px}
+  .range-picker,.next-steps .primary {font-size:15px;gap:4px}
   .study-tools {max-width:92vw}
 }
 @media(max-height:510px) and (min-width:560px) and (orientation:landscape) {
@@ -614,7 +607,7 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
   .study-tools {width:100%;max-width:100%;padding-inline:4px}
   .practice-settings .tool {min-width:32px}
   .practice-settings {gap:3px}
-  .reveal,.range-picker {font-size:14px}
+  .range-picker {font-size:14px}
   .summary {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:6px}
   .outcome {display:flex;align-items:center;justify-content:space-between;text-align:start}
 }

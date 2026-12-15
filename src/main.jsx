@@ -131,7 +131,7 @@ function App() {
   const [stats,setStats]=useState(()=>readHistory(size))
   const [unlocked,setUnlocked]=useState(initial.unlocked)
   const [showcase,setShowcase]=useState(null)
-  const [reveal,setReveal]=useState(false)
+  const [ripple,setRipple]=useState(null)
   const sessions=useRef({})
   const [expansion,setExpansion]=useState(null)
   useEffect(()=>{
@@ -176,15 +176,13 @@ function App() {
     return saved===null ? sound!=='off' : saved==='true'
   })
   const [music,setMusic] = useState(()=>storage.get('music')==='true')
-  const [follow,setFollow] = useState(()=>{
-    const saved=storage.get('follow')
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return false
-    return saved!=='false'
-  })
+  // Older versions stored a manual fit as a permanent camera preference.
+  // Follow each new question unless the user requests reduced motion.
+  const [follow,setFollow] = useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [study,setStudy]=useState(false)
   useEffect(()=>{
     const motion=matchMedia('(prefers-reduced-motion: reduce)')
-    function quiet() {if(motion.matches) setFollow(false)}
+    function quiet() {setFollow(!motion.matches)}
     motion.addEventListener('change',quiet)
     return ()=>motion.removeEventListener('change',quiet)
   },[])
@@ -192,7 +190,7 @@ function App() {
   const [fitted,setFitted]=useState(null)
   const zoomBy=useRef(null)
   const [cell,setCell]=useState(null)
-  const inspect=useCallback((row,col)=>setCell({row,col}),[])
+  const inspect=useCallback((row,col)=>setCell(row ? {row,col} : null),[])
   const [celebrate,setCelebrate]=useState(false)
   const [micError,setMicError]=useState(null)
   const [keypad,setKeypad] = useState(false)
@@ -324,16 +322,16 @@ function App() {
         if(!event.repeat) toggleStudy()
         return
       }
+      if((study || (!complete && !words)) && ['+','=','-'].includes(key) && !event.target.closest?.('select')) {
+        event.preventDefault()
+        zoomBy.current?.((key==='-'?-1:1)*increment)
+        return
+      }
       if(study) {
         if(key==='Escape') zoom>1 ? handZoom(1) : toggleStudy()
         return
       }
       if(complete) return
-      if(!words && ['+','=','-'].includes(key)) {
-        event.preventDefault()
-        zoomBy.current?.((key==='-'?-1:1)*increment)
-        return
-      }
       if(key==='Escape' && zoom>1) { handZoom(1); return }
       if(key==='Escape') {voice.stop();setWords(false);setAnswer('');setFeedback('');return}
       if(key==='Enter' && event.target.closest?.('button,summary')) return
@@ -393,7 +391,7 @@ function App() {
     setGame(game.range ? newPractice(...game.range) : large && corner.current ? expandBoard(corner.current) : newBoard(Math.random,size))
   }
   function resetPlay() {
-    setReveal(false)
+    setRipple(null)
     setShowcase(null)
     setExpansion(null)
     voice.stop()
@@ -435,13 +433,8 @@ function App() {
     }
     setZoom(value)
   }
-  function toggleFollow() {
-    setFitted(null)
-    storage.set('follow',String(!follow))
-    setFollow(!follow)
-  }
   function toggleStudy() {
-    setReveal(false)
+    setRipple(null)
     setFitted(null)
     if(showcase) {
       choose('1-100')
@@ -516,7 +509,6 @@ function App() {
   const visible=showcase || game
   const boardSize=boardSide(visible)
   const manual=zoom>1
-  const reach=large ? 24 : 3
   const increment=large ? 2 : .25
   const studyLabel=study ? zen[1] : lens[0]
   const heading=math ? '1 × 2' : t.title
@@ -551,13 +543,12 @@ function App() {
       </header>
       <div className="play" data-rapid={rapid || undefined}>
         <div className={'board-window'+((following || manual) && !study && !complete ? ' following':'')}>
-          <Board key={boardSize} game={visible} size={boardSize} {...{pair,format,tilted,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,reveal}}
-            onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} paused={!!dialog || clockOpen} title={t.title}/>
+          <Board key={boardSize} game={visible} size={boardSize} {...{pair,format,tilted,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,ripple,setRipple}}
+            hint={lens[ripple?4:1]} onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} paused={!!dialog || clockOpen} title={t.title}/>
         </div>
         <div className="console">
           <div id="practice-menu" inert={!study}>
-            <StudyTools {...{labels,zen,zoom,format,cell,inspect,size,reach,increment,lens,reveal,choose,unlocked,t,open,toggleFollow}}
-              setZoom={handZoom} following={follow} setReveal={v=>{setCell(null);setReveal(v)}} range={game.range}/>
+            <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open}} range={game.range}/>
           </div>
           {complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,restart,stats,target,otherLabel,progress,lens,zen}}
             advance={()=>choose(large || game.range?'1-10':'1-100',false)} showHistory={()=>open('history')}/> :

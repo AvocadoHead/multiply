@@ -30,6 +30,22 @@ function checkRange(game,low,high) {
     assert.equal(cells.has(a+','+b),inside(a)||inside(b),`Unexpected coverage for ${a} × ${b}`)
 }
 
+// Sample the actual composited mask, including the halfway point. State
+// alone cannot tell us whether the whole table flashed into view at once.
+function sampleWave(sheet) {
+  const wave=sheet.getAnimations().find(a=>a.transitionProperty==='--spread')
+  if(!wave) return []
+  const mask=sheet.querySelector('.peek')
+  wave.pause()
+  const samples=[0,.4,1].map(t=>{
+    wave.currentTime=wave.effect.getTiming().duration*t
+    const style=getComputedStyle(mask)
+    return {spread:Number(style.getPropertyValue('--spread')),mask:style.maskImage}
+  })
+  wave.finish()
+  return samples
+}
+
 export async function checkPauseMenu(browser,url) {
   for(const [width,height] of [[390,844],[1440,900]]) {
     const mobile=width===390
@@ -91,18 +107,31 @@ export async function checkPauseMenu(browser,url) {
       assert.equal(await range.inputValue(),'1-10')
       assert.equal(await range.locator('option[value="1-100"]').count(),0)
       assert.equal(await action('level').count(),0)
-      assert.equal(await action('reveal').getAttribute('aria-pressed'),'false')
-      assert.notEqual(await stage.getAttribute('data-reveal'),'true')
+      assert.equal(await action('reveal').count(),0)
+      assert.equal(await stage.getAttribute('data-reveal'),'true')
+      assert.equal(await stage.getAttribute('data-open'),'false')
       assert.equal(await filled(),0)
 
-      await press(action('reveal'))
-      await page.locator('.paper-stack[data-reveal=true]').waitFor()
-      assert.equal(await action('reveal').getAttribute('aria-pressed'),'true')
       const {x,y,width:size}=fixed.paper
-      if(mobile) await page.touchscreen.tap(x+size/2,y+size/2)
-      else await page.mouse.move(x+size/2,y+size/2)
+      if(!mobile) await page.mouse.move(x+size/2,y+size/2)
       assert.equal(await filled(),0,'Local exploration must not solve any cells')
-      await steady('Reveal')
+      for(const open of ['true','false']) {
+        await press(stage)
+        assert.equal(await stage.getAttribute('data-open'),open)
+        assert.equal(await stage.getAttribute('data-reveal'),'true')
+        assert.equal(await stage.getAttribute('data-zoom'),'1')
+        assert.equal(await filled(),0,'Revealing an answer must not count as solving it')
+        await steady(open==='true'?'Reveal':'Return to lens')
+        if(open==='true') {
+          const wave=await stage.evaluate(sampleWave)
+          assert.equal(wave.length,3)
+          assert.equal(wave[0].spread,0)
+          assert.ok(wave[1].spread>.1 && wave[1].spread<.9)
+          assert.equal(wave[2].spread,1)
+          assert.equal(new Set(wave.map(w=>w.mask)).size,3)
+          assert.ok(wave.every(w=>w.mask.startsWith('radial-gradient(')))
+        }
+      }
       await page.clock.fastForward(30000)
       assert.deepEqual(await saved('board'),stopped)
       await resume()
@@ -117,7 +146,8 @@ export async function checkPauseMenu(browser,url) {
       assert.ok(delta>=1900 && delta<10000,`Expected only active time after resume, got ${delta} ms`)
 
       await pause()
-      assert.equal(await action('reveal').getAttribute('aria-pressed'),'false')
+      assert.equal(await stage.getAttribute('data-reveal'),'true')
+      assert.equal(await stage.getAttribute('data-open'),'false')
       assert.equal(await filled(),1)
       await range.selectOption('1-5')
       const lower=await saved('board.1-5')
@@ -162,6 +192,22 @@ export async function checkPauseMenu(browser,url) {
       assert.deepEqual((await saved('board')).times,classic.times)
       assert.deepEqual((await saved('board')).deck,classic.deck)
       assert.equal(await filled(),1)
+      if(!mobile) {
+        await pause()
+        await page.locator('.answers').waitFor({state:'hidden'})
+        // A key pressed on the same frame as resume must move focus off
+        // the dial, so Enter submits the answer instead of pausing again.
+        const resumed=await action('study').evaluate(async button=>{
+          button.focus()
+          button.click()
+          await Promise.resolve()
+          document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'1',bubbles:true,cancelable:true}))
+          await Promise.resolve()
+          const input=document.querySelector('.equation input')
+          return [input.value,document.activeElement===input]
+        })
+        assert.deepEqual(resumed,['1',true])
+      }
       assert.deepEqual(errors,[])
       console.log(`Passed stable pause, local lens, reveal, timer and practice ranges at ${width}×${height}`)
     } finally {await page.close()}

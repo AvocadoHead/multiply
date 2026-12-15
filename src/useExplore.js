@@ -3,7 +3,7 @@ import {overview} from './camera.js'
 
 // Pan is a fraction of the paper width, measured from its centre. A pinch,
 // a wheel gesture and a tap all use the same bottom-left origin.
-export function useExplore({surface,size,study,reveal,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause,enabled}) {
+export function useExplore({surface,size,study,wave,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause,enabled}) {
   const [view,setView]=useState(overview)
   const current=useRef(overview)
   const pointers=useRef(new Map())
@@ -13,13 +13,12 @@ export function useExplore({surface,size,study,reveal,zoom,onZoom,paused,onInspe
   const limit=size===10 ? 3 : 24
   const clamp=n=>Math.min(size,Math.max(1,Math.round(n)))
   const points=pointers.current
-  const detail=()=>size===10 ? 2 : Math.min(20,Math.max(9,Math.ceil(4200/surface.current.clientWidth)))
 
   function position(scale,x,y,selection) {
     const edge=(scale-1)/2
     const bound=n=>Math.min(edge,Math.max(-edge,n))
     const next={scale,x:bound(x),y:bound(y)}
-    if(scale>1 && study && reveal) {
+    if(scale>1 && study) {
       next.row=selection?.row ?? clamp(size/2+next.y*span/scale)
       next.col=selection?.col ?? clamp(size/2-next.x*span/scale)
       if(next.row!==cell?.row || next.col!==cell?.col) onInspect(next.row,next.col)
@@ -45,12 +44,12 @@ export function useExplore({surface,size,study,reveal,zoom,onZoom,paused,onInspe
     const {scale,row,col}=current.current
     if(zoom===1) {
       if(scale!==1) position(1,0,0)
-    } else if(study && reveal && !cell) {
+    } else if(study && !cell) {
       magnify(current.current,zoom/scale)
-    } else if(study && reveal && cell && (zoom!==scale || cell.row!==row || cell.col!==col)) {
+    } else if(study && cell && (zoom!==scale || cell.row!==row || cell.col!==col)) {
       frame(zoom,cell.row,cell.col)
     } else if(zoom!==scale) magnify(current.current,zoom/scale)
-  },[zoom,cell,study,reveal])
+  },[zoom,cell,study])
 
   const handlers=useRef(null)
   useLayoutEffect(()=>{
@@ -58,6 +57,7 @@ export function useExplore({surface,size,study,reveal,zoom,onZoom,paused,onInspe
     const change=delta=>{
       const base=start()
       if(delta<0 && base.scale===1) return onZoom(1)
+      if(study && cell && delta>0) return frame(Math.min(limit,base.scale+delta),cell.row,cell.col)
       magnify(base,(base.scale+delta)/base.scale)
     }
     zoomBy.current=change
@@ -111,32 +111,24 @@ export function useExplore({surface,size,study,reveal,zoom,onZoom,paused,onInspe
   }
   function tap(event) {
     if(event.detail && dragged.current) return
-    if(!study) return onPause()
-    if(!reveal) return
-    const cell=event.target.closest('td')
-    const grid=event.target.closest('.large-grid')
-    if(cell) frame(Math.max(detail(),zoom),Number(cell.dataset.row),Number(cell.dataset.col))
-    else if(grid) {
-      const rect=grid.getBoundingClientRect()
-      const col=Math.floor((event.clientX-rect.left)/rect.width*span)
-      const row=size-Math.floor((event.clientY-rect.top)/rect.height*span)
-      frame(Math.max(detail(),zoom),clamp(row),clamp(col))
-    } else return
+    if(!study) return onPause(event)
+    const picked=wave(event)
+    if(zoom>1) current.current={...current.current,...picked}
     surface.current.focus({preventScroll:true})
   }
   function key(event) {
-    if(!study || !reveal || event.altKey || event.metaKey || event.ctrlKey) return
-    const {row=size/2,col=size/2}=current.current
-    const step=(r,c)=>frame(zoom===1?detail():zoom,clamp(r),clamp(c))
+    if(!study || event.altKey || event.metaKey || event.ctrlKey) return
+    const {row=size/2,col=size/2}=cell || {}
+    const step=(r,c)=>onInspect(clamp(r),clamp(c))
     switch(event.key) {
       case 'ArrowLeft': step(row,col-1); break
       case 'ArrowRight': step(row,col+1); break
       case 'ArrowUp': step(row+1,col); break
       case 'ArrowDown': step(row-1,col); break
-      case 'Enter': case ' ': position(zoom===1?detail():1,0,0); break
+      case 'Enter': if(!event.repeat) wave(); break
       case 'Escape': case '0':
-        if(zoom===1) return
-        position(1,0,0)
+        if(zoom===1 && event.key==='Escape') return
+        onZoom(1)
         break
       default: return
     }
@@ -144,7 +136,7 @@ export function useExplore({surface,size,study,reveal,zoom,onZoom,paused,onInspe
     event.stopPropagation()
   }
   return [{
-    ...(study?{tabIndex:0,role:'group','aria-keyshortcuts':'ArrowLeft ArrowRight ArrowUp ArrowDown Enter 0 Escape'}:{}),
+    ...(study?{tabIndex:0,role:'group','aria-keyshortcuts':'ArrowLeft ArrowRight ArrowUp ArrowDown Enter + - 0 Escape'}:{}),
     onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up,
     onLostPointerCapture:up,onClick:tap,onKeyDown:key
   },view]

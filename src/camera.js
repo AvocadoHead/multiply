@@ -7,14 +7,14 @@ export function pairFrame([a,b], size) {
   const span=(Math.abs(a-b)+1)/(size+1)
   const large=size>10
   const padding=large ? .035 : .075
-  const cap=large ? 9 : 1.78
+  const cap=large ? 9 : 2.08
   const room=(1-2*padding)/span
   if(room<=1.12) return overview
   const scale=Math.min(cap,room)
   // The small board tilts toward its lower-left corner. Leave extra room
   // for the perspective and the hand-controlled wobble at both ends.
   const half=(.5-padding)-span*scale/2
-  const residual=Math.min(Math.max(0,half),Math.abs(middle)*.68)
+  const residual=Math.min(Math.max(0,half),Math.abs(middle)*(large ? .68 : .4))
   const shift=Math.sign(middle)*residual-middle*scale
   return {scale,x:shift,y:-shift}
 }

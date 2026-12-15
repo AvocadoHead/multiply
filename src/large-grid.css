@@ -16,7 +16,6 @@
 .large-grid .large-ink {right:auto;bottom:auto}
 .large-mark {transform:scale(clamp(1,18 / var(--tile-px),var(--limit)))}
 .large-grid .large-glow {fill:var(--signal);opacity:.26}
-.study:not(.inspecting) .large-grid {cursor:zoom-in}
 .large-ripple {
   background:radial-gradient(farthest-corner at bottom left,transparent 44%,var(--glow-ink) 49%,transparent 54%);
   transform-origin:bottom left;

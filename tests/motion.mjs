@@ -65,10 +65,12 @@ export async function checkMotion(browser, url) {
         localStorage.setItem('multiply.v1.board',JSON.stringify(game))
         localStorage.setItem('multiply.v1.theme','light')
         localStorage.setItem('multiply.v1.sound','off')
+        // A fit preference from an older release must not disable the new camera.
+        localStorage.setItem('multiply.v1.follow','false')
       }, board)
       assert.ok((await page.goto(url)).ok())
       const camera = page.locator('.paper-stack > .board-camera')
-      const follow = page.locator('[data-action=follow]')
+      assert.equal(await page.locator('[data-action=follow]').count(),0)
       const fresh = camera.locator('td.fresh').first()
       async function solve(index) {
         const [a,b] = board.deck[index]
@@ -88,9 +90,9 @@ export async function checkMotion(browser, url) {
       }
       await camera.waitFor()
       await page.evaluate(() => document.fonts.ready)
-      await page.clock.fastForward(700)
+      await page.clock.fastForward(180)
       const opening=await camera.evaluate(settle)
-      assert.ok(opening.scale>1.35 && opening.aim==='1-1','Zoom into the first question')
+      assert.ok(opening.scale>2 && opening.aim==='1-1','Zoom into the first question')
       const typing=()=>page.locator('.entry input').boundingBox()
       const fixed=await typing()
       assert.deepEqual(await camera.evaluate(inspectSurface),[])
@@ -102,36 +104,36 @@ export async function checkMotion(browser, url) {
         assert.equal(frame.aim,undefined)
         assert.ok(Math.abs(frame.scale-1)<.01,'Pull back on a correct answer')
         if(turn<2) {
-          assert.ok(frame.duration>=1200)
+          assert.ok(frame.duration>=600 && frame.duration<=740)
           assert.deepEqual(await camera.evaluate(inspectSurface), [], `Solution at ${width}px`)
         }
         assert.deepEqual(await typing(),fixed)
-        await page.clock.fastForward(1200)
-        await fresh.waitFor({state:'detached'})
+        const hold=turn===1 ? 70 : 710
+        await page.clock.fastForward(hold)
         const rest=await camera.evaluate(settle)
         assert.ok(Math.abs(rest.scale-1)<.01 && !rest.aim,'The camera must linger on the full board')
-        await page.clock.fastForward(780)
+        await page.clock.fastForward(870-hold)
+        // Motion is already in progress before the previous highlight fades.
+        assert.ok(await camera.locator('td.fresh').count()>0)
         const next=await camera.evaluate(settle)
         if(turn<2) {
           assert.equal(next.aim,board.deck[turn+1].join('-'))
           // Adjacent pairs can zoom in. Opposite corners must stay at full size.
           if(turn===0) assert.ok(Math.abs(next.scale-1)<.01)
           else assert.ok(next.scale>1.35)
-          assert.ok(next.duration>=1600)
+          assert.ok(next.duration>=1300 && next.duration<1600)
           assert.deepEqual(await camera.evaluate(inspectSurface), [], `Question at ${width}px`)
         }
+        if(turn===3) assert.equal(next.aim,undefined)
+        await page.clock.fastForward(280)
+        await fresh.waitFor({state:'detached'})
         if(turn===1 || turn===2) {
           await page.locator('[data-action=study]').click()
-          await follow.click()
+          assert.ok(Math.abs((await camera.evaluate(settle)).scale-1)<.01)
+          assert.deepEqual(await camera.evaluate(inspectSurface),[])
           await page.locator('[data-action=study]').click()
-          const toggled=await camera.evaluate(settle)
-          if(turn===1) {
-            assert.ok(Math.abs(toggled.scale-1)<.01)
-            assert.deepEqual(await camera.evaluate(inspectSurface),[])
-          } else {
-            await page.clock.fastForward(1800)
-            assert.ok((await camera.evaluate(settle)).scale>1.35)
-          }
+          await page.clock.fastForward(180)
+          assert.ok((await camera.evaluate(settle)).scale>1.35)
         }
       }
       console.log(`Passed board drift, focus and zoom cancellation at ${width}×${height}`)

@@ -110,8 +110,8 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
         return <td key={c} data-row={r} data-col={c} className={classes} data-filled={filled}
           aria-current={selected || undefined} style={wave}>
           {filled ? <span className="product">{format(r*c)}</span> :
-            study ? reveal && <span className="peek" aria-hidden="true" style={{'--col':c,'--top':side-r}}>{format(r*c)}</span> :
-            primary ? <span className="mystery">?</span> : null}
+            !study && primary ? <span className="mystery">?</span> :
+            reveal && (study || !mirror) && <span className="peek" aria-hidden="true" style={{'--col':c,'--top':side-r}}>{format(r*c)}</span>}
           {!study && !filled && mirror && <DotArray a={a} b={b}/>}
         </td>
       })}
@@ -123,38 +123,49 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
 })
 
 const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, tilted, paused=false, celebrate=false,
-  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, reveal}) {
+  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, ripple, setRipple, hint}) {
   const surface = useRef(null)
   const [tracked,setTracked]=useState(null)
+  const [afterglow,setAfterglow]=useState(false)
+  useEffect(()=>{
+    if(study) {setAfterglow(true);return}
+    if(!afterglow) return
+    const id=setTimeout(()=>setAfterglow(false),310)
+    return ()=>clearTimeout(id)
+  },[study,afterglow])
   const large=size!==side
   const manual=zoom>1
   const projected=tilted && !large && !(celebrate && !study && !game.range)
-  const [a,b] = study && reveal && cell ? [cell.row,cell.col] : (!study && pair) || []
+  const [a,b] = study && cell ? [cell.row,cell.col] : (!study && pair) || []
   const fresh=study ? null : solvedPair
   const freshKey=fresh && keyOf(...fresh)
   const finished=!study && !pair
 
-  // A new game object means an accepted answer. Pull back immediately,
-  // then wait at full size. Rapid replies replace the pending destination
-  // without blocking the next question or adding animation to a queue.
-  useEffect(()=>{
-    if(!following || study || !pair || manual) return
-    // Always find the very first question, even on a new board.
-    const delay=setTimeout(()=>setTracked(game),game.times.length ? 1460 : 520)
-    return ()=>clearTimeout(delay)
-  },[game,following,study,manual,!!pair])
-  const tracking=following && !study && pair && !fresh && tracked===game
+  const tracking=following && !study && pair && tracked===game
   const auto=tracking ? pairFrame(pair,size) : overview
-  const [controls,hand]=useExplore({surface,study,reveal,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause,
+  const {wave,pause}=useReveal({surface,study,size,cell,zoom,ripple,setRipple,onInspect,onPause})
+  const [controls,hand]=useExplore({surface,study,wave,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause:pause,
     enabled:!finished,size})
-  useReveal(surface,reveal,size,cell,zoom)
+  const reveal=study || afterglow
   const view=manual ? hand : auto
+  // Let the whole sheet come back into view before the next close-up.
+  // A wide pair or a fast answer may have left the camera at full size.
+  const priorScale=useRef(1)
+  useEffect(()=>{
+    const pullback=priorScale.current>1
+    priorScale.current=view.scale
+    if(!following || study || !pair || manual || tracking) return
+    const delay=setTimeout(()=>setTracked(game),pullback ? 760 : 100)
+    return ()=>clearTimeout(delay)
+  },[game,following,study,manual,tracking,view.scale,!!pair])
   const framing={'--travel':frameTransform(view)}
+  const reach=ripple ? Math.hypot(Math.max(ripple.x,size+1-ripple.x),Math.max(ripple.y,size+1-ripple.y))/(size+1) : 0
+  const aperture={'--lens':21/zoom+'cqw','--edge-width':13/zoom+'cqw',...(ripple && {'--reach':reach*100+'cqw'})}
   useLens(surface,projected,rapid || study ? null : a,rapid || study ? null : b,paused,rapid || study)
   const boardClass = ['paper-stack', projected && 'tilted', finished && 'finished', finished && celebrate && 'celebrate',
     study && 'study', manual && 'inspecting', large && 'large', expansion && 'unfolding']
   return <div className="viewfinder"><div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}
-    data-zoom={zoom} data-reveal={!!reveal} style={{'--radius':21/zoom+'cqw'}} aria-label={study ? title : undefined}>
+    data-zoom={zoom} data-reveal={study} data-open={!!ripple} style={aperture} aria-label={study ? title+' · '+hint : undefined}>
     <div className="board-camera" data-aim={!manual && tracking ? pair.join('-') : undefined}
       data-scale={view.scale} style={framing}>
       {expansion && <div className="origin" aria-hidden="true"><Grid game={expansion} format={format}/></div>}

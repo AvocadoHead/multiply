@@ -7,7 +7,7 @@ for (const size of [10,100]) {
     for(let a=1;a<=size;a++) for(let b=a;b<=size;b++) {
       const view=pairFrame([a,b],size)
       assert.deepEqual(pairFrame([b,a],size),view)
-      assert.ok(view.scale>=1 && view.scale<=(size===10 ? 1.78 : 9))
+      assert.ok(view.scale>=1 && view.scale<=(size===10 ? 2.08 : 9))
       const half=view.scale/(2*(size+1))
       for(const n of [a,b]) {
         const axis=(n-size/2)*view.scale/(size+1)
