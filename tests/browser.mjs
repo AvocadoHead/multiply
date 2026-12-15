@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { checkInputLatency, checkSingleVoiceLatency } from './input-latency.mjs'
 import { checkMotion } from './motion.mjs'
 import { checkPauseMenu } from './pause-menu.mjs'
 import { checkTilt } from './tilt.mjs'
@@ -435,6 +436,8 @@ try {
   await checkPauseMenu(browser,url)
   await checkLevels(browser, url)
   await checkStudy(browser, url)
+  await checkInputLatency(browser, url)
+  await checkSingleVoiceLatency(browser, url)
   await checkMotion(browser, url)
   await checkTilt(browser,url)
   await checkMicrophones(browser, url)

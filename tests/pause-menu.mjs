@@ -64,7 +64,8 @@ export async function checkPauseMenu(browser,url) {
         await input.fill(String(a*b))
         await input.press('Enter')
       }
-      await page.clock.fastForward(1500)
+      // Allow an immediate pause with the previous solution still glowing.
+      // Advancing the test clock here would hide a feedback lock.
     }
     try {
       const board=newBoard(()=>.99999)

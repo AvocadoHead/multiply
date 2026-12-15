@@ -2,7 +2,7 @@ import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallbac
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Globe2, Aperture, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
-import {Play, Pause, Flag} from 'lucide-react'
+import {Flag} from 'lucide-react'
 import Round from './Round.jsx'
 import lensText from './locales/lens.js'
 import {currentChallenge} from './History.jsx'
@@ -57,7 +57,7 @@ function deviceLanguage() {
   return detect(navigator.languages || [navigator.language], device.locale, device.timeZone)
 }
 
-// Persist only active practice time, excluding study, dialogs and ink transitions.
+// Persist only active practice time, excluding study and dialogs.
 function useClock(game, running) {
   const read = useRef(()=>game.elapsed)
   const previous = useRef(null)
@@ -109,11 +109,11 @@ function savedVolume(key,allowMute=false) {
   return raw && value<=1 && (value>0 || (allowMute && value===0)) ? value : defaultVolume
 }
 
-function Keypad({format, t, press, locked, empty}) {
+function Keypad({format, t, press, empty}) {
   return <div className="keypad" dir="ltr">
     {[1,2,3,4,5,6,7,8,9,'backspace',0,'enter'].map(key=>{
       const back = key==='backspace', enter=key==='enter'
-      return <button key={key} data-key={key} disabled={locked || ((back || enter) && empty)}
+      return <button key={key} data-key={key} disabled={(back || enter) && empty}
         aria-label={back?t.erase:enter?t.check:format(key)} onClick={()=>press(key)}>
         {back ? <Delete/> : enter ? <Check strokeWidth={3}/> : format(key)}
       </button>
@@ -206,10 +206,11 @@ function App() {
   const format=useMemo(()=>numberPrinter(language),[language])
   const lens=lensText[language] || lensText.en
   const otherLabel=[1,large || game.range?side:largeSide].map(n=>format(n)).join('–')
-  const count=game.times.length, success=feedback==='right', wrong=feedback==='wrong'
-  const complete=count===pairCount && !success
-  const pair=game.deck[count - Number(success)]
-  const [elapsed,readTime,saveTime]=useClock(game,!study && !complete && !success && !dialog)
+  const count=game.times.length, wrong=feedback==='wrong'
+  const feedbackStyle=feedback || (bloom && !answer ? 'right' : '')
+  const complete=count===pairCount
+  const pair=game.deck[count]
+  const [elapsed,readTime,saveTime]=useClock(game,!study && !complete && !dialog)
   const accumulated=total(game.times)
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
@@ -218,19 +219,19 @@ function App() {
   const progress=progressText[language] || progressText.en
   const voice = useVoice(language,raw=>flushSync(()=>submit(raw,true)),reason=>{
     if(reason==='speech') {
-      if(!success && !complete) setFeedback('speech')
+      if(!complete) setFeedback('speech')
     } else {
       setMicError(reason)
       setDialog('mic')
     }
   },size*size)
   const handsFree=voice.listening && voice.settings?.continuous
-  const rapid=!study && !complete && (voice.listening || words || !!bloom)
+  const rapid=!study && !complete && (voice.listening || words || !!bloom?.quick)
   // A manual fit holds the overview until the next question.
   const following=!expansion && follow && game!==fitted
   const playing=!study && !dialog && !complete
   const {preview,confirm:playAnswer,previewConfirm,enableMusic}=useChime(sound,
-    playing && !voice.listening && !success,accumulated+elapsed,volume,answers,
+    playing && !voice.listening,accumulated+elapsed,volume,answers,
     {music,playing,listening:voice.listening})
   const [lightLabel,soundLabel,keyLabel]=toolNames[language] || toolNames.en
   const light = theme==="light"
@@ -251,17 +252,8 @@ function App() {
     return ()=>window.removeEventListener('languagechange',change)
   },[])
   useEffect(()=>{
-    if(!success) return
-    const id=setTimeout(()=>{
-      if(count===pairCount) setCelebrate(true)
-      setAnswer('')
-      setFeedback('')
-    },950)
-    return ()=>clearTimeout(id)
-  },[success,count,pairCount])
-  useEffect(()=>{
     if(!bloom) return
-    const id=setTimeout(()=>setBloom(null),280)
+    const id=setTimeout(()=>setBloom(null),bloom.quick ? 280 : 950)
     return ()=>clearTimeout(id)
   },[bloom])
   useEffect(()=>{
@@ -278,7 +270,7 @@ function App() {
   },[celebrate,study,dialog,clockOpen,game])
 
   function submit(raw,spoken=false) {
-    if (study || success || complete || !raw.trim()) return
+    if (study || complete || !raw.trim()) return
     const value=parseAnswer(raw,language,size*size)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
@@ -308,21 +300,14 @@ function App() {
       if(!game.range) setStats(recordFinish(next))
       countPractice('finish')
     }
-    // Spoken and written words can arrive faster than the ink settles.
-    // Let the next question accept input while the solved pair lights up.
-    if(spoken || words) {
-      setBloom(finished ? null : pair)
-      if(finished) setCelebrate(true)
-      setAnswer('')
-      setFeedback('')
-    } else {
-      setBloom(null)
-      setAnswer(String(value))
-      setFeedback('right')
-    }
+    // Accept the next answer while the solved squares are lighting up.
+    setBloom(finished ? null : {pair,quick:spoken || words})
+    if(finished) setCelebrate(true)
+    setAnswer('')
+    setFeedback('')
   }
   function press(key) {
-    if (study || dialog || success || complete) return
+    if (study || dialog || complete) return
     voice.stop()
     if (key==='enter') submit(answer)
     else {
@@ -332,7 +317,7 @@ function App() {
   }
   useEffect(()=>{
     function handle(event) {
-      if(dialog || clockOpen || success || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      if(dialog || clockOpen || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       const key=event.key
       if(key===' ' && !words && !complete && !event.target.closest?.('button,select,summary,input[type=range]')) {
         event.preventDefault()
@@ -380,7 +365,7 @@ function App() {
   function choose(level,stayPaused=true) {
     if(level==='1-100' && !unlocked) return
     saveTime()
-    sessions.current[levelOf(game)]={game:{...game,elapsed:readTime()},answer:success?'':answer,words}
+    sessions.current[levelOf(game)]={game:{...game,elapsed:readTime()},answer,words}
     const saved=sessions.current[level]
     const next=level==='1-100' ? showcase || nextLarge() :
       saved?.game || storedBoard(level) || newPractice(...level.split('-').map(Number))
@@ -462,16 +447,11 @@ function App() {
       choose('1-100')
       return
     }
-    if(success) {
-      setAnswer('')
-      setFeedback('')
-    }
     if(!study) countPractice('study')
     voice.stop()
     setBloom(null)
     setClockOpen(false)
     if(feedback==='speech') setFeedback('')
-    if(success && count===pairCount) setCelebrate(true)
     setCell(null)
     setZoom(1)
     setStudy(!study)
@@ -562,21 +542,17 @@ function App() {
           <Clock ms={accumulated+elapsed} musicLabel={zen[2]} {...{music,toggleMusic,language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
             hearLevel={event=>{if(!voice.listening && answers) previewConfirm(event)}}
             mode={sound} change={changeSound} open={clockOpen} setOpen={setClockOpen}
-            restart={()=>open('restart')}/>
+            restart={()=>open('restart')} {...{study,studyLabel,toggleStudy,complete}}/>
           <div className="divider"/>
           <Tool action="language" label={t.language} onClick={()=>open('language')}>
             <Globe2/><span>{displayName(language)}</span>
-          </Tool>
-          <Tool action="study" label={studyLabel} aria-expanded={study} aria-controls="practice-menu" onClick={toggleStudy}>
-            <span className="pause-icon"><Pause/><Play/></span>
-            {!math && <span className="pause-title">{studyLabel}</span>}
           </Tool>
         </nav>
       </header>
       <div className="play" data-rapid={rapid || undefined}>
         <div className={'board-window'+((following || manual) && !study && !complete ? ' following':'')}>
           <Board key={boardSize} game={visible} size={boardSize} {...{pair,format,tilted,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,reveal}}
-            onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={success ? pair : bloom} paused={!!dialog || clockOpen} title={t.title}/>
+            onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} paused={!!dialog || clockOpen} title={t.title}/>
         </div>
         <div className="console">
           <div id="practice-menu" inert={!study}>
@@ -586,12 +562,12 @@ function App() {
           {complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,restart,stats,target,otherLabel,progress,lens,zen}}
             advance={()=>choose(large || game.range?'1-10':'1-100',false)} showHistory={()=>open('history')}/> :
           <div className="answers" inert={study}>
-          <div className={'entry '+feedback}>
+          <div className={'entry '+feedbackStyle}>
             <div className="input-tools">
               <Tool action="keyboard" label={keyLabel} aria-pressed={keypad} onClick={()=>setKeypad(!keypad)}><Keyboard/></Tool>
               {voice.available && <>
-                <Tool action="input" label={copy[3]} disabled={success} onClick={()=>open('mic')}><ChevronDown/></Tool>
-                <Tool action="mic" disabled={success && !voice.listening} aria-pressed={voice.listening}
+                <Tool action="input" label={copy[3]} onClick={()=>open('mic')}><ChevronDown/></Tool>
+                <Tool action="mic" aria-pressed={voice.listening}
                   label={voice.listening ? t.close+' · '+voiceCopy[0] : voiceCopy[0]} onClick={speak}>
                   {voice.listening?<Square fill="currentColor"/>:<Mic/>}
                 </Tool>
@@ -600,7 +576,7 @@ function App() {
             <div className="equation" dir="ltr" data-a={pair[0]} data-b={pair[1]} aria-live="polite" aria-atomic="true">
               <span className="factors">{format(pair[0])}<i>×</i>{format(pair[1])}<i>=</i></span>
               <input ref={input} type="text" dir="auto" inputMode={words?'text':'none'} enterKeyHint="done" maxLength={80} autoComplete="off" spellCheck="false"
-                aria-label={t.answer+' '+format(pair[0])+' × '+format(pair[1])+' = ?'} aria-invalid={wrong} readOnly={success}
+                aria-label={t.answer+' '+format(pair[0])+' × '+format(pair[1])+' = ?'} aria-invalid={wrong}
                 onFocus={e=>e.target.select()}
                 onClick={()=>voice.stop()}
                 placeholder={voice.partial!=null ? format(voice.partial) : ''}
@@ -614,23 +590,23 @@ function App() {
                 }}/>
             </div>
             <div className="input-tools">
-              <Tool action="words" label={words?keyLabel:voiceCopy[1]} disabled={success} aria-pressed={words} onClick={toggleWords}>
+              <Tool action="words" label={words?keyLabel:voiceCopy[1]} aria-pressed={words} onClick={toggleWords}>
                 {words?<Keyboard/>:<CaseSensitive/>}
               </Tool>
-              <Tool action="submit" label={t.check} disabled={success || !answer} onClick={()=>press('enter')}>
-                {success?<Check/>:<CornerDownLeft/>}
+              <Tool action="submit" label={t.check} disabled={!answer} onClick={()=>press('enter')}>
+                {feedbackStyle==='right'?<Check/>:<CornerDownLeft/>}
               </Tool>
             </div>
-            <div className={'feedback '+feedback} role="status">
+            <div className={'feedback '+feedbackStyle} role="status">
               {voice.recovering ? <span className="reconnecting">{voiceCopy[2]}</span> :
                 voice.listening && voice.partial!=null ? voiceCopy[2] :
                 voice.listening && feedback==='speech' ? t.retry :
                 voice.listening && !feedback ? (handsFree ? copy[9] : voiceCopy[2]) :
                 feedback==='speech' ? voiceCopy[3] :
-                feedback && <>{wrong?<X size={14}/>:<Check size={14}/>}{!math && (wrong?t.retry:t.correct)}</>}
+                feedbackStyle && <>{wrong?<X size={14}/>:<Check size={14}/>}{!math && (wrong?t.retry:t.correct)}</>}
             </div>
           </div>
-          <Keypad {...{format,t,press}} locked={success} empty={!answer}/>
+          <Keypad {...{format,t,press}} empty={!answer}/>
           </div>}
         </div>
       </div>

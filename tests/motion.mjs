@@ -81,6 +81,10 @@ export async function checkMotion(browser, url) {
           await page.keyboard.press('Enter')
         }
         await fresh.waitFor({state:'attached'})
+        // The simulated clock is frozen. While the solved pair still glows,
+        // the next question must already accept input at every screen size.
+        const [nextA,nextB]=board.deck[index+1]
+        assert.equal(await page.locator(`.equation[data-a="${nextA}"][data-b="${nextB}"] input:read-write`).count(),1)
       }
       await camera.waitFor()
       await page.evaluate(() => document.fonts.ready)

@@ -305,8 +305,13 @@ dialog::backdrop {background:#110f0c55;backdrop-filter:blur(7px)}
   .word-mode .entry {width:100%}
 }
 
-/* The dial is the only time indication during regular play. */
-.clock {display:flex}
+/* Keep sound settings beside the dial, even during a pause. */
+.clock {display:flex;align-items:center}
+.clock .clock-dial {color:var(--ink);border-radius:50%}
+.clock .clock-dial svg {width:25px;height:25px}
+.clock .clock-dial:hover,.clock .clock-dial[aria-pressed=true] {color:var(--signal)}
+.clock .clock-settings svg {width:16px;height:16px;opacity:.78}
+.clock .clock-settings:hover svg,.clock .clock-settings[aria-expanded=true] svg {opacity:1}
 .clock .tool[aria-expanded=true] {color:var(--signal)}
 .clock-panel {
   position:absolute;inset-block-start:calc(100% + 5px);inset-inline-end:clamp(12px,4vw,68px);z-index:4;
@@ -539,9 +544,8 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
 /* One stable header. The same control opens the menu and resumes the round. */
 .masthead [data-action=study] {color:var(--signal);min-width:44px;padding-inline:8px}
 .pause-title {width:9.5em;text-align:start}
-.tool .pause-icon {position:relative;display:grid;overflow:visible;place-items:center}
-.pause-icon svg {grid-area:1/1;transition:opacity .4s,transform .5s var(--ease)}
-[aria-expanded=false] .pause-icon svg:last-child,[aria-expanded=true] .pause-icon svg:first-child {opacity:0;transform:scale(.7)}
+.clock-dial path {transition:opacity .38s,transform .48s var(--ease);transform-origin:center}
+.clock-dial path[opacity="0"] {transform:scale(.65)}
 .console {
   position:relative;flex:none;width:100%;height:var(--dock);isolation:isolate;
   display:grid;place-items:center;grid-template: minmax(0,1fr) / minmax(0,1fr)
