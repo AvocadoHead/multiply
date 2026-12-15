@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import {largeSide, newBoard, pairCount, total} from '../src/game.js'
+import {duration, largeSide, newBoard, pairCount, total} from '../src/game.js'
 
 function lastQuestion(size) {
   const game = newBoard(()=>.99999,size)
   game.times = Array(game.deck.length-1).fill(1000)
+  game.times[23]=250
+  game.times[31]=99999
   game.elapsed = 2500
   return game
 }
@@ -15,7 +17,18 @@ export async function checkLevels(browser,url) {
       viewport:{width,height},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block',
       locale:mobile?'he-IL':'en-US',timezoneId:mobile?'Asia/Jerusalem':'America/New_York'
     })
-    const errors=[]
+    const errors=[],requests=[]
+    const time=ms=>duration(ms,String)+'.'+String(ms%1000).padStart(3,'0')
+    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey, content-type'}
+    await page.route('**/rest/v1/rpc/world_board',route=>{
+      const request=route.request()
+      if(request.method()==='OPTIONS') return route.fulfill({headers,status:204})
+      requests.push(request.postDataJSON())
+      return route.fulfill({headers,json:{me:null,players:[
+        {number:3,rank:1,nickname:null,country:null,best:124222},
+        {number:4,rank:2,nickname:null,country:null,best:285112}
+      ]}})
+    })
     page.on('pageerror',error=>errors.push(error.message))
     page.setDefaultTimeout(10000)
     const saved = key=>page.evaluate(k=>JSON.parse(localStorage.getItem('multiply.v1.'+k)),key)
@@ -32,6 +45,10 @@ export async function checkLevels(browser,url) {
       await results.locator('.result-head').waitFor()
       assert.deepEqual(await results.locator('.result-head span').allTextContents(),
         mobile ? ['פתרון','זמן'] : ['Solution','Time'])
+      assert.equal(await summary.locator('[data-action=compare-world]').count(),count===pairCount?1:0)
+      assert.equal(await summary.locator('[data-pace=fastest] time').innerText(),'00:00.25')
+      assert.equal(await summary.locator('[data-pace=slowest] time').innerText(),'01:39.99')
+      assert.ok(await results.locator('.result-scroll').evaluate(el=>el.clientHeight>=32))
       const newest=results.locator('li[aria-posinset="1"]')
       await newest.waitFor()
       assert.equal(await newest.getAttribute('aria-setsize'),String(count))
@@ -72,6 +89,11 @@ export async function checkLevels(browser,url) {
       const solved=await saved('board')
       assert.equal(classic.count,1)
       assert.equal(solved.times.length,pairCount)
+      for(const [key,index] of [['fastest',23],['slowest',31]]) {
+        const [a,b]=solved.deck[index]
+        assert.equal(await summary.locator('[data-pace='+key+'] bdi').innerText(),a+' × '+b+' = '+a*b)
+      }
+      assert.equal(await summary.locator('.total-time').innerText(),duration(total(solved.times),String))
 
       // Let the completed corner recede into the larger grid without any input.
       // The player can still read the classic results before continuing.
@@ -79,6 +101,19 @@ export async function checkLevels(browser,url) {
       assert.deepEqual(await paper.boundingBox(),original,'Paper jumped during expansion')
       await page.locator('.board-window .paper-stack:not(.unfolding)').waitFor()
       assert.deepEqual(await paper.boundingBox(),original,'Paper jumped after expansion')
+      await checkResults(pairCount,100)
+      assert.deepEqual(requests,[],'Finishing must not contact the world board')
+      await action('compare-world')
+      await page.locator('.projected-rank').waitFor()
+      assert.equal(await page.locator('.projected-rank bdi').innerText(),'2')
+      const ms=Math.round(total(solved.times))
+      assert.equal(await page.locator('.round-comparison .score').innerText(),time(ms))
+      assert.equal(await page.locator('.rank-gap .score').innerText(),time(ms-124222))
+      assert.deepEqual(requests,[{action:'list'}])
+      assert.equal(await saved('world'),null)
+      assert.ok(await page.locator('.world').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await page.keyboard.press('Escape')
+      await page.locator('dialog').waitFor({state:'detached'})
       await checkResults(pairCount,100)
       assert.deepEqual(await saved('history'),classic)
       await advance()

@@ -1,5 +1,6 @@
 import React, {useState} from 'react'
 import {Check, Copy, Earth, Flag, Trash2, Trophy, X} from 'lucide-react'
+import finish from './locales/finish.js'
 import {duration, side} from './game.js'
 import {Seconds} from './Clock.jsx'
 import {Contact} from './Community.jsx'
@@ -37,7 +38,9 @@ export default function History({language,format,t,stats,setStats,target,dismiss
   const [device,completed,record,recent,pairs,clear,share,goal]=progress[language] || progress.en
   const {count,best,total}=stats
   const last=stats.recent.slice(0,5)
-  const longest=Math.max(1,...last.map(entry=>entry.ms))
+  const recentTimes=last.map(entry=>entry.ms)
+  const longest=Math.max(1,...recentTimes)
+  const words=finish[language] || finish.en
   const date=new Intl.DateTimeFormat(language==='math'?'en':language,{day:'numeric',month:'short'})
   const classic=size===side
   return <div className="history" data-size={size}>
@@ -58,6 +61,10 @@ export default function History({language,format,t,stats,setStats,target,dismiss
     {count>0 && <>
       {classic && Math.round(best)>0 && best<1e9 && <Share best={best} label={share}/>}
       <h3>{recent}</h3>
+      {stats.recent.length>1 && <div className="recent-limit">
+        {[Math.min(...recentTimes),Math.max(...recentTimes)].map((ms,i)=>
+          <span key={i}>{words[i]} <bdi dir="ltr">{duration(ms,format)}</bdi></span>)}
+      </div>}
       <ol>{last.map(({day,ms},i)=><li key={i}>
         <time dateTime={day}>{date.format(new Date(day+'T12:00:00'))}</time>
         <i aria-hidden="true"><b style={{width:(100*ms/longest)+'%'}}/></i>

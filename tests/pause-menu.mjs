@@ -206,6 +206,8 @@ export async function checkPauseMenu(browser,url) {
       const beforeFinish=await stage.boundingBox()
       await answer(upper.deck.at(-1))
       await page.locator('.summary').waitFor()
+      assert.equal(await action('compare-world').count(),0)
+      assert.equal(await page.locator('.highlights [data-pace]').count(),2)
       assert.deepEqual(await stage.boundingBox(),beforeFinish,'Paper jumped when the round ended')
       assert.equal((await saved('board.6-10')).times.length,40)
       assert.equal(await ring.getAttribute('stroke-dashoffset'),'0')

@@ -222,7 +222,8 @@ function App() {
       setMicError(reason)
       setDialog('mic')
     }
-  },size*size)
+  },size*size,pair ? pair[0]*pair[1] : null)
+  const displayed=voice.partial!=null ? String(voice.partial) : answer
   const handsFree=voice.listening && voice.settings?.continuous
   const rapid=!study && !complete && (voice.listening || words || !!bloom?.quick)
   // A manual fit holds the overview until the next question.
@@ -306,6 +307,10 @@ function App() {
   }
   function press(key) {
     if (study || dialog || complete) return
+    if(key==='enter' && voice.partial!=null) {
+      voice.confirm()
+      return
+    }
     voice.stop()
     if (key==='enter') submit(answer)
     else {
@@ -334,6 +339,11 @@ function App() {
       if(complete) return
       if(key==='Escape' && zoom>1) { handZoom(1); return }
       if(key==='Escape') {voice.stop();setWords(false);setAnswer('');setFeedback('');return}
+      if(key==='Enter' && voice.partial!=null && event.target.closest?.('[data-action=mic]')) {
+        event.preventDefault()
+        if(!event.repeat) press('enter')
+        return
+      }
       if(key==='Enter' && event.target.closest?.('button,summary')) return
       if(words && event.target===input.current && key!=='Enter') return
       if(/^\p{L}$/u.test(key)) {
@@ -551,7 +561,7 @@ function App() {
             <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}} range={game.range}/>
           </div>
           {complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,restart,stats,target,otherLabel,progress,lens,zen}}
-            advance={()=>choose(large || game.range?'1-10':'1-100',false)} showHistory={()=>open('history')}/> :
+            advance={()=>choose(large || game.range?'1-10':'1-100',false)} showHistory={()=>open('history')} showWorld={()=>open('world')}/> :
           <div className="answers" inert={study}>
           <div className={'entry '+feedbackStyle}>
             <div className="input-tools">
@@ -584,8 +594,8 @@ function App() {
               <Tool action="words" label={words?keyLabel:voiceCopy[1]} aria-pressed={words} onClick={toggleWords}>
                 {words?<Keyboard/>:<CaseSensitive/>}
               </Tool>
-              <Tool action="submit" label={t.check} disabled={!answer} onClick={()=>press('enter')}>
-                {answer || feedbackStyle==='right'?<Check/>:<CornerDownLeft/>}
+              <Tool action="submit" label={t.check} disabled={!displayed} onClick={()=>press('enter')}>
+                {displayed || feedbackStyle==='right'?<Check/>:<CornerDownLeft/>}
               </Tool>
             </div>
             <div className={'feedback '+feedbackStyle} role="status">
@@ -600,7 +610,7 @@ function App() {
                 feedbackStyle && <>{wrong?<X size={14}/>:<Check size={14}/>}{!math && (wrong?t.retry:t.correct)}</>}
             </div>
           </div>
-          <Keypad {...{format,t,press}} empty={!answer}/>
+          <Keypad {...{format,t,press}} empty={!displayed}/>
           </div>}
         </div>
       </div>

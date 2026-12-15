@@ -28,6 +28,9 @@ export function failureType(code) {
 function retire(job,abort=true) {
   clearTimeout(job.timer)
   clearTimeout(job.idle)
+  clearTimeout(job.settle)
+  job.settle=null
+  job.confirm=null
   const mic=job.mic
   job.mic=null
   if(!mic) return
@@ -37,7 +40,7 @@ function retire(job,abort=true) {
   }
 }
 
-export function useVoice(language,onAnswer,onFailure,max=100) {
+export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
   const [listening,setListening]=useState(false)
   const [settings,setSettings]=useState(null)
   const [quiet,setQuiet]=useState(false)
@@ -45,8 +48,9 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
   const [recovering,setRecovering]=useState(false)
   const current=useRef(null)
   const callbacks=useRef(null)
-  useLayoutEffect(()=>{callbacks.current={onAnswer,onFailure}})
+  useLayoutEffect(()=>{callbacks.current={onAnswer,onFailure,expected}})
   const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition
+  const confirm=useCallback(()=>current.current?.confirm?.() ?? false,[])
   const stop=useCallback(()=>{
     const job=current.current
     if(!job) return
@@ -91,13 +95,13 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
         job.mic=mic
         mic.lang=languages[job.locale]
         mic.continuous=continuous
-        // Show a recognized number immediately, including on the default
-        // one-answer mode. Only final results may advance the board.
+        // Show tentative numbers immediately, including in one-answer mode.
         mic.interimResults=true
         mic.maxAlternatives=3
         const read=speechReader(language==='math' ? mic.lang : language,max)
         const active=()=>current.current===job && job.mic===mic
         let error,receivedNumber=false,lastPreview,startedListening=false,closing=false,pendingSpeech=false
+        let previewSince,speechEnded=false,ended=false,requestedStop=false
         // Only time pending operations. A healthy, silent microphone can stay
         // open indefinitely without prompting the OS to signal a new session.
         function arm(ms,fn) {
@@ -140,64 +144,116 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
           activity()
         }
         function requestFinal() {
+          requestedStop=true
           closing=true
           arm(2200,()=>renew())
           try {mic.stop()} catch {renew()}
+        }
+        function deliver(value) {
+          if(!continuous) stop()
+          if(value==null) callbacks.current.onFailure('speech')
+          else {
+            receivedNumber=true
+            job.failures=0
+            callbacks.current.onAnswer(String(value))
+          }
+        }
+        // A tap on ✓ can accept any live preview. Share the same result slot
+        // with automatic recovery so a delayed final never scores it twice.
+        job.confirm=()=>{
+          if(!active() || error || document.hidden || lastPreview==null) return false
+          const answer=lastPreview
+          read.confirmPreview()
+          cancelPreview()
+          pendingSpeech=false
+          speechEnded=false
+          if(continuous && !closing) clearTimeout(job.timer)
+          activity()
+          if(ended && !continuous) retire(job,false)
+          deliver(answer)
+          if(ended && active()) renew(true)
+          return true
+        }
+        // Some engines withdraw an interim or finish speaking without
+        // delivering a final. Only recover the exact answer at a boundary.
+        // Give revisions time to turn e.g. "forty" into "forty two".
+        function settlePreview() {
+          if(lastPreview==null || lastPreview!==callbacks.current.expected ||
+              requestedStop || error || document.hidden) return false
+          if(job.settle!=null) return true
+          if(continuous && !closing) clearTimeout(job.timer)
+          const wait=Math.max(160,800-(performance.now()-previewSince))
+          job.settle=setTimeout(()=>{
+            job.settle=null
+            if(!active() || error || document.hidden) return
+            if(lastPreview===callbacks.current.expected) job.confirm()
+            else if(ended) renew(true)
+          },wait)
+          return true
+        }
+        function cancelPreview() {
+          clearTimeout(job.settle)
+          job.settle=null
+          lastPreview=undefined
+          setPartial(null)
         }
         mic.onstart=mic.onaudiostart=ready
         mic.onspeechstart=()=>{
           if(!active() || error || closing) return
           ready()
+          if(speechEnded || job.settle!=null) cancelPreview()
+          speechEnded=false
+          read.beginSpeech()
           if(!continuous || pendingSpeech) return
           pendingSpeech=true
           arm(6500,requestFinal)
         }
         mic.onspeechend=()=>{
-          if(!active() || !continuous || error || closing || !pendingSpeech) return
+          if(!active() || error || closing) return
+          speechEnded=pendingSpeech || lastPreview!=null
+          if(settlePreview()) {pendingSpeech=false;return}
+          if(!continuous || !pendingSpeech) return
           pendingSpeech=false
-          // Speech finished but the service may never deliver the final or
-          // signal end. Ask for its final, never commit the interim ourselves.
+          // Speech ended but the engine has not sent a usable result.
           arm(2600,requestFinal)
         }
         mic.onnomatch=()=>{
-          if(!active() || !continuous || error || closing) return
+          if(!active() || error || closing) return
           ready()
-          clearTimeout(job.timer)
+          if(continuous) clearTimeout(job.timer)
           pendingSpeech=false
-          lastPreview=undefined
-          setPartial(null)
+          if(!settlePreview()) cancelPreview()
         }
         mic.onresult=event=>{
-          if(!active() || error) return
+          if(!active() || error || ended) return
           const {finals,partial:preview}=read(event)
           ready()
-          if(continuous) {
+          if(!finals.length && preview===undefined && settlePreview()) return
+          const changed=finals.length || preview!==lastPreview
+          if(changed) {
+            cancelPreview()
+            previewSince=performance.now()
+            if(preview!=null) setPartial(preview)
+            lastPreview=preview
+          }
+          if(continuous && !closing) {
             // Music or room noise can trigger speechstart followed by an
             // unrecognized, withdrawn or replayed result. The service is still
             // responding. Don't stop and reopen it for those events.
-            if(!closing) {
-              if(preview==null) {
-                pendingSpeech=false
-                clearTimeout(job.timer)
-              }
-              else if(finals.length || preview!==lastPreview) arm(3200,requestFinal)
-            }
+            if(preview==null) {
+              pendingSpeech=false
+              clearTimeout(job.timer)
+            } else if(changed) arm(3200,requestFinal)
           }
-          if(preview!==lastPreview) setPartial(preview ?? null)
-          lastPreview=preview
+          if(finals.length) speechEnded=false
+          if(speechEnded || closing) settlePreview()
           if(!finals.length) return
           pendingSpeech=false
           activity()
           for(const value of finals) {
             // A previous answer in this batch can finish the board and stop capture.
             if(!active()) break
-            if(!continuous) stop()
-            if(value==null) callbacks.current.onFailure('speech')
-            else {
-              receivedNumber=true
-              job.failures=0
-              callbacks.current.onAnswer(String(value))
-            }
+            deliver(value)
           }
         }
         mic.onerror=event=>{
@@ -218,11 +274,17 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
           // A few mobile engines never send end after silence or a network error.
           arm(220,()=>renew())
         }
-        mic.onend=()=>renew(true)
+        mic.onend=()=>{
+          if(!active()) return
+          ended=closing=true
+          clearTimeout(job.timer)
+          if(!settlePreview()) renew(true)
+        }
         mic.onaudioend=()=>{
-          if(!active() || !continuous || error || closing) return
+          if(!active() || error || closing) return
           closing=true
-          arm(1800,()=>renew())
+          settlePreview()
+          if(continuous) arm(1800,()=>renew())
         }
         // Do not keep reopening an unanswered permission request.
         arm(continuous ? 14000 : 10000,()=>{
@@ -252,5 +314,5 @@ export function useVoice(language,onAnswer,onFailure,max=100) {
     stop()
     start(settings)
   }
-  return {available:Boolean(Recognition),listening,settings,partial,recovering,quiet,retry,start,stop}
+  return {available:Boolean(Recognition),listening,settings,partial,recovering,quiet,confirm,retry,start,stop}
 }

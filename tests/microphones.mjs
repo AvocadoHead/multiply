@@ -132,6 +132,18 @@ async function checkVoice(browser, url, mobile) {
     assert.deepEqual(burst,{count:'4',next:'5',zoom:false,blur:false,animation:'quick-bloom'})
     await page.locator('.equation input[placeholder="5"]').waitFor()
     assert.deepEqual(await starts(), [expected])
+    if(!mobile) {
+      await press('[data-action=submit]')
+      await page.locator('.equation[data-a="6"][data-b="1"]').waitFor()
+      await page.evaluate(()=>{
+        const mic=window.mockMic.current
+        mic.final('5')
+        mic.final('שש')
+      })
+      await page.locator('.equation[data-a="7"][data-b="1"]').waitFor()
+      await listening(true)
+      assert.deepEqual(await starts(), [expected])
+    }
     await page.evaluate(() => window.mockMic.current.onend())
     await page.waitForFunction(() => window.mockMic.starts.length > 1)
     assert.deepEqual(await starts(), [expected, expected])
@@ -553,7 +565,131 @@ async function checkLongSpeech(browser,url,locale) {
   } finally {await page.close()}
 }
 
+// Exercise a provider that shows a number but never sends the final result.
+// Put two different pairs with the same product next to each other so a
+// duplicate would cause a visible second advance, not just a wrong answer.
+async function checkDroppedSpeech(browser,url,locale) {
+  const page=await browser.newPage({viewport:{width:390,height:844},locale,
+    timezoneId:locale==='en-US' ? 'America/New_York' : 'Asia/Jerusalem',
+    hasTouch:true,isMobile:true,reducedMotion:'reduce',serviceWorkers:'block',
+    userAgent:'Mozilla/5.0 (Linux; Android 14) Chrome/138.0.0.0 Mobile'})
+  const game=newBoard(()=>.999)
+  const deck=game.deck
+  for(const [i,[a,b]] of [[10,4],[8,5],[7,6],[9,2],[6,3],[2,2],[6,4],[8,3],[7,4]].entries()) {
+    const at=deck.findIndex(([x,y])=>x===a && y===b)
+    assert.ok(at>=0)
+    deck.splice(i,0,...deck.splice(at,1))
+  }
+  const words=spellings[locale.split('-')[0]]
+  try {
+    page.setDefaultTimeout(6500)
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.clock.install()
+    await page.addInitScript(simulateMicrophones,game)
+    await page.goto(url)
+    const button=page.locator('[data-action=mic]')
+    await button.tap()
+    await page.locator('#hands-free').check()
+    await page.locator('dialog .primary').tap()
+    await page.waitForFunction(()=>window.mockMic.starts.length===1)
+    assert.equal(await page.evaluate(()=>window.mockMic.current.lang),locale)
+    const count=async n=>assert.equal(await page.locator('.progress').getAttribute('data-count'),String(n))
+    const state=async()=>page.evaluate(()=>[window.mockMic.starts.length,!!window.mockMic.current.aborted])
+    const preview=async(n,ending='speech')=>{
+      await page.evaluate(({word,ending})=>{
+        const mic=window.mockMic.current
+        mic.onspeechstart()
+        mic.onresult({resultIndex:0,results:[Object.assign([{transcript:word}],{isFinal:false})]})
+        if(ending==='speech') mic.onspeechend()
+        if(ending==='empty') mic.onresult({resultIndex:0,results:[]})
+        if(ending==='nomatch') mic.onnomatch()
+        if(ending==='close') mic.onend()
+      },{word:words[n],ending})
+      await page.locator('.equation input[placeholder="'+n+'"]').waitFor()
+    }
+    // A revised or contradicted number during the grace window cancels it.
+    await preview(40)
+    await page.clock.runFor(300)
+    await count(0)
+    await page.evaluate(word=>window.mockMic.current.final(word,true),words[42])
+    await page.clock.runFor(950)
+    await count(0)
+    await preview(40)
+    await page.clock.runFor(900)
+    await count(1)
+    await page.evaluate(()=>window.mockMic.current.final('40',true))
+    await count(1)
+    await preview(40,'open')
+    await page.evaluate(()=>window.mockMic.current.final('40',true))
+    await count(2)
+    await preview(42,'empty')
+    await page.clock.runFor(900)
+    await count(3)
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.final('42',true)
+      mic.final('18')
+    })
+    await count(4)
+    assert.deepEqual(await state(),[1,false],'No microphone cycling for recovered answers')
+    await preview(18,'close')
+    await page.clock.runFor(1100)
+    await count(5)
+    assert.deepEqual(await state(),[2,false])
+    await preview(4)
+    await button.tap({force:true})
+    await page.clock.runFor(1100)
+    await count(5)
+    assert.equal(await button.getAttribute('aria-pressed'),'false')
+    await button.tap()
+    await preview(4)
+    await page.evaluate(()=>window.mockMic.current.onerror({error:'aborted'}))
+    await page.clock.runFor(1100)
+    await count(5)
+    assert.deepEqual(await state(),[3,false])
+    await button.tap()
+    await preview(4,'nomatch')
+    await page.clock.runFor(900)
+    await count(6)
+
+    // Manual confirmation keeps the same microphone open, even if the
+    // recognizer stays silent longer than the normal interim watchdog.
+    await preview(24,'open')
+    if(locale==='en-US') await page.keyboard.press('Enter')
+    else await page.locator('[data-key=enter]').tap()
+    await count(7)
+    await page.clock.runFor(4000)
+    assert.deepEqual(await state(),[4,false])
+    assert.equal(await button.getAttribute('aria-pressed'),'true')
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.final('24',true)
+      mic.repeatFinal()
+    })
+    await count(7)
+    // A fresh utterance of the same number solves the next pair.
+    await preview(24,'open')
+    await page.evaluate(()=>window.mockMic.current.final('24',true))
+    await count(8)
+    // Explicit confirmation also submits an incorrect preview for feedback.
+    await preview(20,'open')
+    await page.locator('[data-key=enter]').tap()
+    await page.locator('.entry.wrong').waitFor()
+    await count(8)
+    await preview(28)
+    await page.locator('[data-key=enter]').tap()
+    await page.clock.runFor(1000)
+    await count(9)
+    assert.deepEqual(await state(),[4,false])
+    assert.equal(await page.locator('.entry.wrong').count(),0)
+    assert.deepEqual(errors,[])
+    console.log('Passed dropped finals, manual confirmation, repeat products and stop guards',locale)
+  } finally {await page.close()}
+}
+
 export async function checkMicrophones(browser, url) {
+  for(const locale of ['en-US','he-IL']) await checkDroppedSpeech(browser,url,locale)
   await checkVoice(browser, url, false)
   await checkVoice(browser, url, true)
   await checkLongAndroidSession(browser, url)

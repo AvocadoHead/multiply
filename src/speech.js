@@ -40,8 +40,8 @@ function readNumber(result,language,prefix,max) {
 // A single event can deliver several answers and a preview of the next.
 // Keep the last delivered slot across events to skip replayed results.
 export function speechReader(language,max=100) {
-  let last=-1, previous=''
-  return ({results,resultIndex=0})=>{
+  let last=-1, previous='', pending, recovered
+  function read({results,resultIndex=0}) {
     const finals=[]
     let partial
     // Some mobile engines keep a session-wide index after restarting the
@@ -52,16 +52,41 @@ export function speechReader(language,max=100) {
       const item=results[i]
       const text=transcript(item?.[0]?.transcript)
       if(!text) continue
+      if(i<last && results.length>last) continue
       if(item.isFinal===false) {
-        partial=readNumber(item,language,previous,max)
+        const value=readNumber(item,language,previous,max)
+        if(i===last && recovered?.value===value && !recovered.newSpeech) continue
+        partial=value
+        pending={slot:i,text,value}
         continue
       }
-      if(i===last && text===previous) continue
-      if(i<last && results.length>last) continue
-      finals.push(readNumber(item,language,i===last ? previous : '',max))
+      // A recovered preview owns its result slot. Absorb its delayed final
+      // (which may switch from number words to digits or be a correction).
+      // A fresh interim in that slot proves the next number was spoken,
+      // even when two successive multiplication products are identical.
+      const value=readNumber(item,language,i===last ? previous : '',max)
+      if(i===last && pending?.slot!==i) {
+        if(recovered && ((!recovered.newSpeech && !recovered.final) || value===recovered.value)) {
+          previous=text
+          recovered.final=true
+          continue
+        }
+        if(text===previous) continue
+      }
+      finals.push(value)
+      recovered=pending=undefined
       previous=text
       last=i
     }
     return {finals,partial}
   }
+  read.confirmPreview=()=>{
+    if(!pending) return
+    recovered=pending
+    last=pending.slot
+    previous=pending.text
+    pending=undefined
+  }
+  read.beginSpeech=()=>{if(recovered) recovered.newSpeech=true}
+  return read
 }

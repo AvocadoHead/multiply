@@ -1,5 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react'
 import {ArrowUpRight, Check, MessageCircle, RefreshCw, Trophy} from 'lucide-react'
+import finish from './locales/finish.js'
+import {compareRound} from './results.js'
 import {readHistory} from './history.js'
 import {worldRequest, sendFeedback} from './online.js'
 import {regions} from './regions.js'
@@ -107,7 +109,7 @@ function Entry({best,me,countries,labels,format,busy,request}) {
   </form>
 }
 
-export function World({language,format,labels}) {
+export function World({language,format,labels,score}) {
   const [table,setTable]=useState(null)
   const [busy,setBusy]=useState(true)
   const [error,setError]=useState(false)
@@ -126,6 +128,8 @@ export function World({language,format,labels}) {
   }
   useEffect(()=>{request('list')},[])
   const me=table?.me
+  const comparison=table && compareRound(score,table)
+  const words=finish[language] || finish.en
   const best=local>=11000 && local<1e9 ? Math.min(local,me?.best??Infinity) : me?.best
   return <div className="community world" aria-busy={busy}>
     <div className="world-head">
@@ -133,10 +137,23 @@ export function World({language,format,labels}) {
       <button className="tool" data-action="refresh-world" disabled={busy || editing}
         aria-label={labels[18]} onClick={()=>request('list')}><RefreshCw size={17}/></button>
     </div>
-    {busy && !table && <p role="status">…</p>}
+    {score!=null && <div className="round-comparison" aria-live="polite">
+      <div><span>{words[2]}</span><Score ms={score} format={format}/></div>
+      {comparison ? <div className="projected-rank">
+        <span>{comparison.shared ? labels[15] : words[3]}</span>
+        <bdi dir="ltr">{format(comparison.rank)}{comparison.lowerBound?'+':''}</bdi>
+      </div> : busy && <span>…</span>}
+    </div>}
+    {score==null && busy && !table && <p role="status">…</p>}
     {error && <p role="alert">{labels[14]}</p>}
     {table && <>
-      {me && !editing && <p className="rank" role="status"><Trophy size={19}/>{labels[15]} · {format(me.rank)}</p>}
+      {comparison?.gap && !editing && <p className="rank-gap">
+        {words[5]} <bdi dir="ltr">−<Score ms={comparison.gap} format={format}/></bdi>
+      </p>}
+      {me && !editing && !comparison?.shared && <p className="rank" role="status"><Trophy size={19}/>{labels[15]} · {format(me.rank)}</p>}
+      {best!=null && score!=null && best!==score && !editing && <div className="faster-board">
+        <span>{words[4]}</span><Score ms={best} format={format}/>
+      </div>}
       {best && (editing ?
         <Entry {...{best,me,countries,labels,format,busy,request}}/> :
         <button className="publish" data-action="open-entry" disabled={busy} onClick={()=>setEditing(true)}>

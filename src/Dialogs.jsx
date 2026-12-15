@@ -81,7 +81,7 @@ export default function Dialog({kind, close, restart, format, t, language, choic
           <Play size={18}/>{math?'1 × 2':t.title}
         </button>
       </div>}
-      {page==='world' && <World {...{language,format,labels}}/>}
+      {page==='world' && <World {...{language,format,labels,score}}/>}
       {page==='feedback' && <Feedback {...{language,labels}}/>}
       {page==='history' && <History {...{language,format,t,labels,setPanel}} {...historyProps}/>}
       {page==='groups' && <Groups {...{language,format,t,score}}/>}

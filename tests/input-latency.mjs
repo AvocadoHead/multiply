@@ -112,6 +112,33 @@ export async function checkSingleVoiceLatency(browser,url) {
     await page.evaluate(()=>window.deliverSpeech('שתיים',true))
     assert.equal(await progress.getAttribute('data-count'),'3')
     assert.equal(await page.evaluate(()=>performance.now()),mark)
-    console.log('Passed immediate Hebrew voice preview, single final scoring and keyboard-to-mic handoff (simulated recognizer)')
+    // Even if the recognizer gives no boundary event, a player can confirm
+    // the current preview with the visible check mark or physical Enter.
+    for(const [key,word,n] of [['tap','שלוש',3],['enter','ארבע',4]]) {
+      await mic.tap({force:true})
+      await page.evaluate(value=>{
+        window.deliverSpeech(value,false)
+        window.lateResult=window.recognizer.onresult
+      },word)
+      await page.locator('.equation input[placeholder="'+n+'"]').waitFor()
+      const check=page.locator('[data-key=enter]')
+      assert.ok(await check.isEnabled())
+      if(key==='tap') await check.tap({force:true})
+      else await page.keyboard.press('Enter')
+      await page.evaluate(transcript=>window.lateResult({results:[Object.assign([{transcript}],{isFinal:true})]}),word)
+      assert.equal(await progress.getAttribute('data-count'),String(n+1))
+      assert.equal(await mic.getAttribute('aria-pressed'),'false')
+      assert.equal(await page.locator('.entry.wrong').count(),0)
+    }
+    // A cleanly ended single-answer recognizer may omit its final entirely.
+    await mic.tap({force:true})
+    await page.evaluate(()=>{
+      window.deliverSpeech('חמש',false)
+      window.recognizer.onend()
+    })
+    await page.clock.runFor(900)
+    assert.equal(await progress.getAttribute('data-count'),'6')
+    assert.equal(await mic.getAttribute('aria-pressed'),'false')
+    console.log('Passed Hebrew preview, manual confirmation, missing and delayed finals, and keyboard-to-mic handoff')
   } finally {await page.close()}
 }

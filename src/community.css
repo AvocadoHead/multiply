@@ -51,3 +51,15 @@
   .dialog-content:has(.community) {padding-inline:16px}
   .player-details {grid-template-columns:minmax(0,1fr)}
 }
+.round-comparison {border-block:1px solid var(--hair);padding-block:13px;display:flex;gap:8px;align-items:center;justify-content:space-evenly;margin-bottom:14px}
+.round-comparison>div {display:grid;gap:4px;text-align:center}
+.round-comparison>div>span:first-child,.recent-limit {font-size:14px;color:var(--quiet)}
+.round-comparison bdi {font-size:22px;font-weight:500}
+.round-comparison .projected-rank bdi {color:var(--signal)}
+.round-comparison .score small {font-size:14px}
+.rank-gap {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 9px;margin:0 0 14px;font-size:15px}
+.rank-gap bdi,.rank-gap small {color:var(--signal)}
+.faster-board,.recent-limit {display:flex;gap:7px 12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:9px}
+.recent-limit {border-bottom:1px solid var(--hair);padding-block:4px 8px}
+.recent-limit bdi {color:var(--ink)}
+dialog:has(.round-comparison)[open] {animation:open-result .38s var(--ease) both}

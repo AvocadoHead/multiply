@@ -120,3 +120,32 @@ test('a long session can fall back to one result while the service index keeps g
     }
   }
 })
+
+test('a recovered interim absorbs its late final but allows the next equal product',()=>{
+  for(const code of ['en','he']) {
+    const read=speechReader(code)
+    const word=spellings[code][40]
+    assert.equal(read({results:[partial(word)]}).partial,40)
+    assert.deepEqual(read({results:[]}).finals,[])
+    read.confirmPreview()
+    assert.deepEqual(read({results:[partial('40')]}),{partial:undefined,finals:[]})
+    assert.deepEqual(read({results:[result('40')]}).finals,[])
+    assert.deepEqual(read({results:[result(word)]}).finals,[])
+    assert.deepEqual(read({results:[partial(word)]}),{partial:undefined,finals:[]})
+    read.beginSpeech()
+    assert.equal(read({results:[partial(word)]}).partial,40)
+    assert.deepEqual(read({results:[result(word)]}).finals,[40])
+    assert.deepEqual(read({results:[result(word)]}).finals,[])
+    read.beginSpeech()
+    assert.equal(read({results:[partial(word)]}).partial,40)
+    assert.deepEqual(read({results:[result(word)]}).finals,[40])
+  }
+})
+
+test('late corrections after a recovered answer do not apply to the next pair',()=>{
+  const read=speechReader('en')
+  read({results:[partial('forty')]})
+  read.confirmPreview()
+  assert.deepEqual(read({results:[result('forty two'),result('six')]}).finals,[6])
+  assert.deepEqual(read({results:[result('forty two'),result('six')]}).finals,[])
+})

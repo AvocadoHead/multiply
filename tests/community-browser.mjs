@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {locales} from '../src/i18n.js'
+import {newBoard} from '../src/game.js'
 import community from '../src/locales/community.js'
 
 const action=(page,name)=>page.locator('[data-action="'+name+'"]')
@@ -112,6 +113,35 @@ export async function checkCommunity(browser,url) {
       await page.keyboard.press('Escape')
       await click('resume')
       await page.locator('main:not(.study-mode)').waitFor()
+      // A slower round should be compared as played. The optional share
+      // button still offers only the earlier personal best.
+      const finished=newBoard(()=>.999)
+      finished.times=Array(finished.deck.length).fill(2000)
+      await page.evaluate(board=>{
+        localStorage.setItem('multiply.v1.board',JSON.stringify(board))
+        const records=JSON.parse(localStorage.getItem('multiply.v1.history'))
+        records.recent.unshift({day:'2026-12-15',ms:110000,hardest:[[1,1,2000],[2,1,2000],[3,1,2000]]})
+        records.total+=110000
+        records.count++
+        localStorage.setItem('multiply.v1.history',JSON.stringify(records))
+      },finished)
+      const before=requests.length
+      await page.reload()
+      await click('compare-world')
+      await page.locator('.projected-rank').waitFor()
+      assert.deepEqual(requests.slice(before),[{action:'list',device}])
+      await shot('round')
+      const best=await action(page,'open-entry').locator('.score').textContent()
+      assert.equal(await page.locator('.faster-board .score').textContent(),best)
+      assert.notEqual(await page.locator('.round-comparison .score').textContent(),best)
+      if(locale==='en-US') {
+        assert.equal(best,'01:05.234')
+        assert.equal(await page.locator('.round-comparison .score').textContent(),'01:50.000')
+      }
+      await page.keyboard.press('Escape')
+      await click('history')
+      assert.equal(await page.locator('.recent-limit span').count(),2)
+      if(locale==='en-US') assert.deepEqual(await page.locator('.recent-limit bdi').allTextContents(),['01:05','01:50'])
       assert.deepEqual(errors,[])
       console.log('Passed opt-in world scores, profile, removal and feedback with simulated API',locale,width)
     } finally {await page.close()}
