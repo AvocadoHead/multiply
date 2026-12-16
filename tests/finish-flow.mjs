@@ -144,7 +144,8 @@ export async function checkCornerReturn(browser,url) {
         const matrix=new DOMMatrix(getComputedStyle(camera).transform)
         motion.currentTime=motion.effect.getTiming().duration
         const end=new DOMMatrix(getComputedStyle(camera).transform)
-        return {height:camera.clientHeight,width:camera.clientWidth,duration:motion.effect.getTiming().duration,
+        const box=camera.getBoundingClientRect()
+        return {height:box.height/end.d,width:box.width/end.a,duration:motion.effect.getTiming().duration,
           x:matrix.m41,y:matrix.m42,scale:matrix.a,endX:end.m41,endY:end.m42,endScale:end.a}
       })
       assert.ok(frame.scale>1 && frame.scale<frame.endScale,'Intermediate scale is between the two layouts')
@@ -152,8 +153,8 @@ export async function checkCornerReturn(browser,url) {
       const scale=101/11
       assert.equal(frame.duration,860)
       assert.ok(Math.abs(frame.endScale-scale)<.001,JSON.stringify(frame))
-      assert.ok(Math.abs(frame.endX/frame.width-(scale-1)/2)<.001)
-      assert.ok(Math.abs(frame.endY/frame.height+(scale-1)/2)<.001)
+      assert.ok(Math.abs(frame.endX/frame.width-(scale-1)/2)<.001,JSON.stringify(frame))
+      assert.ok(Math.abs(frame.endY/frame.height+(scale-1)/2)<.001,JSON.stringify(frame))
       await page.locator('main[data-size="10"] [data-action=start-ready]').waitFor()
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('multiply.v1.board')).elapsed),0)
       assert.equal(await page.locator('.equation').count(),0)
