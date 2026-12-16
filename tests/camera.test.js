@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {pairFrame,overview} from '../src/camera.js'
+import {pairFrame,overview,classicCorner} from '../src/camera.js'
 
 for (const size of [10,100]) {
   test(`Every reflected pair fits the ${size}×${size} frame in both orientations`,()=>{
@@ -19,3 +19,12 @@ for (const size of [10,100]) {
     assert.ok(pairFrame([size,size],size).scale>1.5)
   })
 }
+
+
+test('return zoom fills the same frame with the expanded board’s lower-left corner',()=>{
+  const {scale,x,y}=classicCorner()
+  const shown=11/101
+  const locate=(point,offset)=>(point-.5)*scale+.5+offset
+  for(const [p,expect] of [[0,0],[shown,1]]) assert.ok(Math.abs(locate(p,x)-expect)<1e-9)
+  for(const [p,expect] of [[1-shown,0],[1,1]]) assert.ok(Math.abs(locate(p,y)-expect)<1e-9)
+})

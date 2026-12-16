@@ -138,11 +138,18 @@ function App() {
   const [ripple,setRipple]=useState(null)
   const sessions=useRef({})
   const [expansion,setExpansion]=useState(null)
+  const [returning,setReturning]=useState(null)
+  const returningNow=!!returning && !expansion
   useEffect(()=>{
     if(!expansion) return
     const id=setTimeout(()=>setExpansion(null),2500)
     return ()=>clearTimeout(id)
   },[expansion])
+  useEffect(()=>{
+    if(!returningNow) return
+    const id=setTimeout(returning.finish,900)
+    return ()=>clearTimeout(id)
+  },[returning,returningNow])
   const [target,setTarget]=useState(currentChallenge)
   const [groupVisit,setGroupVisit]=useState(0)
   useEffect(()=>{
@@ -221,7 +228,7 @@ function App() {
   const feedbackStyle=feedback || (bloom && !answer ? 'right' : '')
   const complete=count===pairCount
   const pair=game.deck[count]
-  const [elapsed,readTime,saveTime]=useClock(game,!ready && !study && !complete && !dialog && !lookOpen && !clockOpen)
+  const [elapsed,readTime,saveTime]=useClock(game,!returning && !ready && !study && !complete && !dialog && !lookOpen)
   const accumulated=total(game.times)
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
@@ -237,7 +244,7 @@ function App() {
       setDialog('mic')
     }
   },size*size,pair ? pair[0]*pair[1] : null,
-    ()=>!!(ready || study || complete || dialog || clockOpen || lookOpen || (pair && manualPair.current===pair)))
+    ()=>!!(returning || ready || study || complete || dialog || clockOpen || lookOpen || (pair && manualPair.current===pair)))
   const previewAnswer=(!answer || wrong) ? voice.partial : null
   const displayed=previewAnswer!=null ? String(previewAnswer) : answer
   const handsFree=voice.listening && voice.settings?.continuous
@@ -245,7 +252,7 @@ function App() {
   const rapid=!ready && !study && !complete && (touchPlay || voice.listening || words || !!bloom?.quick)
   // A manual fit holds the overview until the next question.
   const following=!ready && !expansion && follow && game!==fitted
-  const playing=!ready && !study && !dialog && !complete && !lookOpen
+  const playing=!returning && !ready && !study && !dialog && !complete && !lookOpen
   const {preview,confirm:playAnswer,previewConfirm,enableMusic}=useChime(sound,
     playing && !voice.listening,accumulated+elapsed,volume,answers,
     {music,playing,listening:voice.listening})
@@ -290,7 +297,7 @@ function App() {
   },[previewPending,game,study,dialog,clockOpen,lookOpen])
 
   function submit(raw,spoken=false) {
-    if (ready || study || dialog || clockOpen || lookOpen || complete || !raw.trim()) return
+    if (returning || ready || study || dialog || clockOpen || lookOpen || complete || !raw.trim()) return
     const value=parseAnswer(raw,language,size*size)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
@@ -335,7 +342,7 @@ function App() {
     setFeedback('')
   }
   function press(key) {
-    if (ready || study || dialog || clockOpen || lookOpen || complete) return
+    if (returning || ready || study || dialog || clockOpen || lookOpen || complete) return
     if(key==='enter') {
       if(previewAnswer!=null) {
         voice.confirm()
@@ -351,7 +358,7 @@ function App() {
   }
   useEffect(()=>{
     function handle(event) {
-      if(dialog || clockOpen || lookOpen || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      if(returning || dialog || clockOpen || lookOpen || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       const key=event.key
       if(ready) {
         if(key===' ' && !event.target.closest?.('button')) {
@@ -428,6 +435,13 @@ function App() {
       setAnswer(saved.answer)
     }
   }
+  function returnToClassic(finish) {
+    if(returning) return
+    if((large || showcase) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      voice.stop()
+      setReturning({finish})
+    } else finish()
+  }
   function startReady() {
     setReady(false)
     requestAnimationFrame(()=>input.current?.focus({preventScroll:true}))
@@ -457,6 +471,7 @@ function App() {
     voice.stop()
     setCelebrate(false)
     setPreviewPending(false)
+    setReturning(null)
     setReady(false)
     setLookOpen(false)
     setClockOpen(false)
@@ -498,6 +513,7 @@ function App() {
   function toggleStudy() {
     setRipple(null)
     setFitted(null)
+    if(returning) return
     if(ready) return startReady()
     if(!study) countPractice('study')
     voice.stop()
@@ -572,8 +588,8 @@ function App() {
   const heading=math ? '1 × 2' : t.title
   const mode=[ready && 'ready-mode',study && 'study-mode',words?'word-mode':keypad && 'show-keys',complete && 'round-end'].filter(Boolean).join(' ')
   return <>
-    <main data-size={boardSize} className={mode}>
-      <header className="masthead">
+    <main data-size={boardSize} className={mode} data-returning={returning ? true : undefined}>
+      <header className="masthead" inert={!!returning}>
         <div className="identity">
           <h1 className={heading.length>14?'long':''}>{heading}</h1>
           <button className={'count-button'+(target?' challenge':'')} data-action="history"
@@ -589,7 +605,7 @@ function App() {
           <Appearance {...{look,chooseLook,language,tilted}} flatLabel={t.flat} tiltLabel={t.tilt}
             canTilt={boardSize!==largeSide} toggleTilt={flipTilt} open={lookOpen} setOpen={setLookOpen}/>
           {large && <button className="tool classic-return" data-action="return-classic" aria-label={controls.classic} title={controls.classic}
-            onClick={()=>choose('1-10',false)}><bdi dir="ltr">1–10</bdi></button>}
+            onClick={()=>returnToClassic(()=>choose('1-10',false))}><bdi dir="ltr">1–10</bdi></button>}
           <Clock ms={accumulated+elapsed} musicLabel={zen[2]} {...{music,toggleMusic,language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
             hearLevel={event=>{if(!voice.listening && answers) previewConfirm(event)}}
             mode={sound} change={changeSound} open={clockOpen} setOpen={setClockOpen}
@@ -602,10 +618,10 @@ function App() {
       </header>
       <div className="play" data-rapid={rapid || undefined}>
         <div inert={ready} aria-hidden={ready || undefined} className={'board-window'+((following || manual) && !study && !complete ? ' following':'')}>
-          <Board key={boardSize} game={visible} size={boardSize} pair={ready?null:pair} {...{format,tilted,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,ripple,setRipple}}
-            hint={lens[ripple?4:1]} onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} waiting={ready} paused={ready || !!dialog || clockOpen} title={t.title}/>
+          <Board key={boardSize} game={visible} size={boardSize} pair={ready?null:pair} tilted={tilted && !ready} {...{format,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,ripple,setRipple}}
+            hint={lens[ripple?4:1]} onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} waiting={ready} returning={returningNow} paused={ready || !!dialog || clockOpen || !!returning} title={t.title}/>
         </div>
-        <div className="console">
+        <div className="console" inert={!!returning}>
           <div id="practice-menu" inert={!study}>
             <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}} range={game.range}/>
           </div>
@@ -614,7 +630,8 @@ function App() {
             <button className="primary" data-action="start-ready" ref={readyButton} onClick={startReady}><Play size={18}/>{controls.start}</button>
             <small>{controls.readyHint}</small>
           </section> : complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,stats,target,otherLabel,progress,lens,zen,ranked}}
-            prepare={()=>prepare()} advance={()=>choose(large || game.range?'1-10':'1-100',false)} showRound={()=>open('round')}
+            prepare={()=>returnToClassic(()=>prepare())}
+            advance={()=>large ? returnToClassic(()=>choose('1-10',false)) : choose(game.range?'1-10':'1-100',false)} showRound={()=>open('round')}
             showHistory={()=>open('history')} showWorld={()=>open('world')}/> :
           <div className="answers" inert={study}>
           <div className={'entry '+feedbackStyle}>
@@ -667,8 +684,9 @@ function App() {
         </div>
       </div>
     </main>
-    {dialog && <Dialog key={groupVisit} {...{t,language,choice,automatic,select,format,prepare,voiceCopy,copy,controls,lens,game,stats}}
+    {dialog && <Dialog key={groupVisit} {...{t,language,choice,automatic,select,format,voiceCopy,copy,controls,lens,game,stats}}
       historyProps={{stats,setStats,size:ranked || side,target,dismissTarget,openGroups:()=>open('groups')}}
+      prepare={same=>{if(!same && (large || showcase)) {setDialog(null);returnToClassic(()=>prepare())} else prepare(same)}}
       ranked={ranked} sameLevel={levelOf(game)!=='1-10'}
       score={complete && ranked ? Math.round(accumulated) : null} settings={voice.settings} error={micError}
       kind={dialog} consent={startVoice} close={closeDialog}/>}

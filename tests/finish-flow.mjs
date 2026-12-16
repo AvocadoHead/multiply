@@ -113,3 +113,51 @@ export async function checkFinishFlow(browser,url) {
     } finally {await page.close()}
   }
 }
+
+
+export async function checkCornerReturn(browser,url) {
+  for(const width of [390,1440]) {
+    const page=await browser.newPage({viewport:{width,height:844},locale:'en-US',isMobile:width<500,hasTouch:width<500,
+      reducedMotion:'no-preference'})
+    try {
+      page.setDefaultTimeout(14500)
+      const board=newBoard(()=>.99999)
+      board.times=Array(board.deck.length-1).fill(1200)
+      await page.addInitScript(board=>{
+        const k='multiply.v1.'
+        localStorage.setItem(k+'board',JSON.stringify(board))
+        localStorage.setItem(k+'sound','off')
+      },board)
+      await page.goto(url)
+      await page.locator('.equation input').fill('100')
+      await page.locator('.equation input').press('Enter')
+      await page.locator('.summary').waitFor()
+      await page.locator('main[data-size="100"] .paper-stack:not(.unfolding)').waitFor()
+      await page.locator('.play-again').click()
+      const returning=page.locator('main[data-size="100"][data-returning] .paper-stack.returning .board-camera')
+      await returning.waitFor()
+      const frame=await returning.evaluate(async camera=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        const motion=camera.getAnimations().find(a=>a.transitionProperty==='transform')
+        motion.pause()
+        motion.currentTime=400
+        const matrix=new DOMMatrix(getComputedStyle(camera).transform)
+        motion.currentTime=motion.effect.getTiming().duration
+        const end=new DOMMatrix(getComputedStyle(camera).transform)
+        return {height:camera.clientHeight,width:camera.clientWidth,duration:motion.effect.getTiming().duration,
+          x:matrix.m41,y:matrix.m42,scale:matrix.a,endX:end.m41,endY:end.m42,endScale:end.a}
+      })
+      assert.ok(frame.scale>1 && frame.scale<frame.endScale,'Intermediate scale is between the two layouts')
+      assert.ok(frame.x>0 && frame.y<0,'Camera centers toward the lower-left of the source')
+      const scale=101/11
+      assert.equal(frame.duration,860)
+      assert.ok(Math.abs(frame.endScale-scale)<.001,JSON.stringify(frame))
+      assert.ok(Math.abs(frame.endX/frame.width-(scale-1)/2)<.001)
+      assert.ok(Math.abs(frame.endY/frame.height+(scale-1)/2)<.001)
+      await page.locator('main[data-size="10"] [data-action=start-ready]').waitFor()
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('multiply.v1.board')).elapsed),0)
+      assert.equal(await page.locator('.equation').count(),0)
+      console.log('Passed gradual victory-to-replay lower-left zoom at '+width+'px')
+    } finally {await page.close()}
+  }
+}

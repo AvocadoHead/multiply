@@ -1,4 +1,4 @@
-import {checkFinishFlow} from './finish-flow.mjs'
+import {checkFinishFlow,checkCornerReturn} from './finish-flow.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
@@ -442,6 +442,7 @@ try {
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
   await checkFinishFlow(browser,url)
+  await checkCornerReturn(browser,url)
   await checkAppearance(browser,url)
   await checkGroups(browser, url)
   await checkCommunity(browser, url)

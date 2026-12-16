@@ -22,3 +22,10 @@ export function pairFrame([a,b], size) {
 export function frameTransform({scale,x,y}) {
   return `translate3d(${x*100}%,${y*100}%,0) scale(${scale})`
 }
+
+// Keep the axis and the first ten cells in view. The old grid occupies
+// 11×11 of the expanded board's 101×101 units, flush to bottom left.
+export function classicCorner(size=100, classic=10) {
+  const scale=(size+1)/(classic+1)
+  return {scale,x:(scale-1)/2,y:-(scale-1)/2}
+}

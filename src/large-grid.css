@@ -54,3 +54,11 @@
   0% {opacity:0;transform:scale(calc(101 / 11))}
   100% {opacity:1;transform:scale(1)}
 }
+
+
+/* Reverse the reveal by moving the existing camera, not swapping grids
+   first. Transform and number detail use the same shutter timing. */
+.paper-stack.large.returning:not(.unfolding) .board-camera {
+  transition:transform .86s cubic-bezier(.44,.06,.22,1);
+}
+main .viewfinder:has(.paper-stack.returning) {--edge:0}

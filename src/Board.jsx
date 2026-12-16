@@ -2,7 +2,7 @@ import React, {memo, useLayoutEffect, useRef, useState, useEffect} from 'react'
 import {useReveal} from './useReveal.js'
 import {keyOf, side, inRange} from './game.js'
 import LargeGrid from './LargeGrid.jsx'
-import {overview,pairFrame,frameTransform} from './camera.js'
+import {overview,pairFrame,frameTransform,classicCorner} from './camera.js'
 import {useExplore} from './useExplore.js'
 import './motion.css'
 
@@ -136,7 +136,7 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
 })
 
 const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, tilted, paused=false, celebrate=false,
-  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, ripple, setRipple, hint, waiting=false}) {
+  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, ripple, setRipple, hint, waiting=false, returning=false}) {
   const surface = useRef(null)
   const [tracked,setTracked]=useState(null)
   const [afterglow,setAfterglow]=useState(false)
@@ -160,7 +160,7 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const [controls,hand]=useExplore({surface,study,wave,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause:pause,
     enabled:!finished,size})
   const reveal=study || afterglow
-  const view=manual ? hand : auto
+  const view=returning && large ? classicCorner(size) : manual ? hand : auto
   // Let the whole sheet come back into view before the next close-up.
   // A wide pair or a fast answer may have left the camera at full size.
   const priorScale=useRef(1)
@@ -176,10 +176,10 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const aperture={'--lens':21/zoom+'cqw','--edge-width':13/zoom+'cqw',...(ripple && {'--reach':reach*100+'cqw'})}
   useLens(surface,projected,rapid || study ? null : a,rapid || study ? null : b,paused,rapid || study)
   const boardClass = ['paper-stack', projected && 'tilted', finished && 'finished', finished && celebrate && 'celebrate',
-    study && 'study', manual && 'inspecting', large && 'large', expansion && 'unfolding']
+    study && 'study', manual && 'inspecting', large && 'large', expansion && 'unfolding', returning && large && 'returning']
   return <div className="viewfinder"><div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}
     data-zoom={zoom} data-reveal={study} data-open={!!ripple} style={aperture} aria-label={study ? title+' · '+hint : undefined}>
-    <div className="board-camera" data-aim={!manual && tracking ? pair.join('-') : undefined}
+    <div className="board-camera" data-aim={!returning && !manual && tracking ? pair.join('-') : undefined}
       data-scale={view.scale} style={framing}>
       {expansion && <div className="origin" aria-hidden="true"><Grid game={expansion} format={format}/></div>}
       {!large && <div className="stock-plane" aria-hidden="true"><span/></div>}
