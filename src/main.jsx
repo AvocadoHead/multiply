@@ -58,7 +58,7 @@ function initialState() {
   if(level==='100' && unlocked) {
     const existing=storedBoard('1-100')
     game=corner && storage.get('largeFresh')!=='true' ? expandBoard(corner,existing) : existing
-  } else if(level==='ordered' || practiceRanges.includes(level)) game=storedBoard(level)
+  } else if(level==='ordered' || practiceRanges.includes(level)) game=storedBoard(level) || startPractice(level)
   return {game:game || classic || newBoard(),unlocked,corner}
 }
 function deviceLanguage() {
@@ -696,7 +696,7 @@ function App() {
             <button className="primary" data-action="start-ready" ref={readyButton} onClick={startReady}><Play size={18}/>{controls.start}</button>
             <small>{controls.readyHint}</small>
           </section> : complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,stats,target,otherLabel,progress,lens,zen,ranked}}
-            prepare={()=>replay(!!game.ordered)}
+            prepare={()=>replay(!!game.range)}
             advance={()=>large ? returnToClassic(()=>choose('1-10',false)) : choose(game.range?'1-10':'1-100',false)} showRound={()=>open('round')}
             showHistory={()=>open('history')} showWorld={()=>open('world')}/> :
           <div className="answers" inert={study}>
@@ -759,7 +759,7 @@ function App() {
         choose(level,study)
       }}
       prepare={replay}
-      ranked={ranked} sameLevel={levelOf(game)!=='1-10'}
+      ranked={ranked}
       score={complete && ranked ? Math.round(accumulated) : null} settings={voice.settings} error={micError}
       kind={dialog} consent={startVoice} close={closeDialog}/>}
   </>

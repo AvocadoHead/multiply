@@ -75,6 +75,7 @@ export default function Round({game,format,t,math,language,prepare,stats,target,
   const ms=total(game.times)
   const classic=!game.range && boardSide(game)===side
   const controls=roundText(language)
+  const replayLabel=controls.restart+' · '+(game.range ? game.range.map(format).join('–')+(game.ordered ? ' · '+format(100) : '') : format(1)+'–'+format(10))
   const words=finish[language] || finish.en
   const ranking=(community[language] || community.en)[0]
   const record=target || stats.best
@@ -97,7 +98,7 @@ export default function Round({game,format,t,math,language,prepare,stats,target,
           {target ? <Flag size={16}/> : <Trophy size={16}/>}
           <bdi dir="ltr">{duration(record,format)}</bdi>
         </button>}
-        <button className="tool play-again" onClick={prepare} title={controls.restart+' · 1–10'} aria-label={controls.restart+' · 1–10'}><RotateCcw size={17}/></button>
+        <button className="tool play-again" onClick={prepare} title={replayLabel} aria-label={replayLabel}><RotateCcw size={17}/></button>
         <button className={'primary level-button'+(classic ? ' level-surprise' : '')} data-action={game.range?'classic':'level'} onClick={advance}
           aria-label={zen[1]+' '+otherLabel}><Play size={16}/><bdi dir="ltr">{otherLabel}</bdi></button>
       </div>

@@ -106,7 +106,7 @@ export async function checkReplay(browser,url) {
       assert.equal(await page.locator('.equation').count(),0)
       assert.deepEqual(await paper.boundingBox(),initial,'The paper moved on the new question')
       assert.equal(await page.locator('.enso').getAttribute('data-filled'),'0')
-      const fresh=await page.evaluate(k=>JSON.parse(localStorage.getItem('multiply.v1.'+k)),kind==='large'?key:'board')
+      const fresh=await page.evaluate(k=>JSON.parse(localStorage.getItem('multiply.v1.'+k)),key)
       assert.deepEqual(fresh.times,[])
       assert.equal(fresh.elapsed,0,'The wipe should not cost playing time')
       await start.click()

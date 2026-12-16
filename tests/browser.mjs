@@ -12,6 +12,7 @@ import { checkPauseMenu } from './pause-menu.mjs'
 import { checkAppearance } from './appearance-browser.mjs'
 import { checkTilt } from './tilt.mjs'
 import { checkReplay } from './replay.mjs'
+import { checkShortBoard } from './short-board.mjs'
 import { checkLevels } from './levels.mjs'
 import { checkStudy } from './study.mjs'
 import { checkHistory } from './history-browser.mjs'
@@ -455,6 +456,7 @@ try {
   await checkPauseMenu(browser,url)
   await checkUrdu(browser,url)
   await checkLevels(browser, url)
+  await checkShortBoard(browser, url)
   await checkReplay(browser, url)
   await checkStudy(browser, url)
   await checkInputLatency(browser, url)
