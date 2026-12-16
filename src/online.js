@@ -1,3 +1,5 @@
+import {division,profile,minimumTime,eligible} from './division.js'
+
 // Public client configuration. Neither value grants access to database rows.
 export const service = 'https://eliqmxuidcrqweevidbq.supabase.co'
 export const publishable = 'sb_publishable_OXt3lZitgt7p0v9m5mP6qg_LJgL3_gI'
@@ -11,33 +13,39 @@ async function call(name,body,token) {
   })
   if(!response.ok) {
     const error=new Error('Request failed: '+response.status)
-    if(name==='world_board_v2' && response.status===404) error.boardUnavailable=true
+    if((name==='world_board_v2' || name==='world_board_agents') && response.status===404) error.boardUnavailable=true
     if(response.status===400) {
       const reason=await response.json().catch(()=>null)
       error.unavailable=reason?.code==='P0001' && reason.message==='unavailable'
     }
     throw error
   }
-  if(name==='play_group' || name==='world_board' || name==='world_board_v2') return response.json()
+  if(name==='play_group' || name.startsWith('world_board')) return response.json()
 }
 
 // This capability is created only on explicit publication. Never reuse the
 // group, analytics or Google identity, and keep access for later removal.
-const worldKey='multiply.v1.world'
-export function worldRequest(action,entry={},size=10) {
+const worldKey=profile+'world'
+export function worldRequest(action,entry={},size=10,group=division) {
+  minimumTime(size,group)
+  if(action!=='list' && group!==division) throw new RangeError('Read-only ranking')
+  const {score,nickname}=entry
+  if(action==='share' && !eligible(score,size,group)) throw new RangeError('Ineligible time')
   let device
-  try {device=localStorage.getItem(worldKey)} catch { /* browsing still works */ }
-  if(!/^[a-f0-9]{64}$/.test(device)) {
+  if(group===division) {
+    try {device=localStorage.getItem(worldKey)} catch { /* browsing still works */ }
+  }
+  const agent=group==='agent'
+  if(!(agent ? /^agent:[a-f0-9]{64}$/ : /^[a-f0-9]{64}$/).test(device)) {
     device=undefined
     if(action==='share') {
-      device=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+      device=(agent?'agent:':'')+Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
       localStorage.setItem(worldKey,device)
       if(localStorage.getItem(worldKey)!==device) throw new Error('Storage unavailable')
     }
   }
-  if(size===10) return call('world_board',{action,device,...entry})
-  if(size!==5 && size!==100) throw new RangeError('Unsupported leaderboard')
-  const {score,nickname}=entry
+  if(agent) return call('world_board_agents',{action,board:size,device,score,nickname})
+  if(size===10) return call('world_board',{action,device,score,nickname,country:entry.country})
   return call('world_board_v2',{action,board:size,device,score,nickname})
 }
 
@@ -56,7 +64,7 @@ export function setCounting(value) {
   return isCounting()
 }
 export function countPractice(event) {
-  if(!isCounting()) return
+  if(division==='agent' || !isCounting()) return
   // No group, account or session identifier. Failures never affect practice.
   call('count_practice',{event}).catch(()=>{})
 }

@@ -5,6 +5,7 @@ import {duration, side} from './game.js'
 import {Seconds} from './Clock.jsx'
 import {Contact} from './Community.jsx'
 import {OnlineOptions} from './Groups.jsx'
+import {division} from './division.js'
 import {clearHistory} from './history.js'
 import progress from './locales/progress.js'
 
@@ -18,7 +19,7 @@ function Share({best,label}) {
   const [manual,setManual]=useState('')
   async function copy() {
     const url=new URL(location.href)
-    url.search=''
+    url.search=division==='agent'?'?agent=1':''
     url.hash='challenge='+Math.round(best)
     try {
       await navigator.clipboard.writeText(url.href)
@@ -83,7 +84,7 @@ export default function History({language,format,t,stats,setStats,target,dismiss
         <Trash2 size={15}/>{clear}
       </button>}
     </>}
-    <OnlineOptions {...{language,openGroups}}/>
+    {division==='human' && <OnlineOptions {...{language,openGroups}}/>}
     <Contact {...{language,labels,setPanel}}/>
   </div>
 }

@@ -9,7 +9,8 @@
       const stocks = {light:'#f6f0df', dark:'#20211f', color:'#eae6fa', forest:'#183128', gold:'#ffebcc', silver:'#dbe5ef'}
       let palette = 'light'
       try {
-        const saved = localStorage.getItem('multiply.v1.theme')
+        const agent = navigator.webdriver || new URLSearchParams(location.search).get('agent')==='1'
+        const saved = localStorage.getItem(agent ? 'multiply.v1.agent.theme' : 'multiply.v1.theme')
         if (Object.hasOwn(stocks, saved)) palette = saved
       } catch { /* Use paper when storage is unavailable. */ }
       document.documentElement.dataset.theme = palette

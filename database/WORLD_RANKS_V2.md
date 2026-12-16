@@ -10,3 +10,11 @@ After the existing `groups.sql` and `community.sql`, apply `world_ranks_v2.sql` 
 - Until the migration is installed, treat the additional world tabs as unavailable; local play and local comparisons must still work. To roll back, route only the classic board through the existing RPC and revoke execute on both v2 functions from `anon`; leave private records in place pending an explicit retention decision.
 
 Run `tests/world_ranks_v2.sql` and the existing `tests/community.sql` on a disposable PostgreSQL/Supabase database after installing the three migration files in order. Do not run the fixtures in production.
+
+## Separate agent rankings
+
+After v2, apply [the agent migration](20261216091255_world_agents.sql) once. It adds a new private table and an anonymous RPC. Both human routes, their browser keys and their existing records remain in place. The human RPCs and database constraints enforce an inclusive floor of 200 ms times the number of unique pairs. This is 3,000, 11,000 or 1,010,000 ms respectively. The browser also applies that rule before estimating a human rank.
+
+Agent sessions use `world_board_agents(action, board, device?, score?, nickname?)` for all three sizes. The response has the v2 shape. The agent key is `agent:` followed by 64 random hexadecimal digits, rejected by both human routes. The agent route likewise rejects unprefixed human credentials. Each agent board hashes the key in its own namespace and accepts 1–999,999,999 ms. There is no country field on submission. Read, tie, update, capacity, expiry and removal semantics match v2. Times and identities are self-reported. Switching the displayed ranking never changes the run's division.
+
+Run [division checks](../tests/world_agents.sql) only in a disposable installation. To suspend agent access, revoke execution of both `world_board_agents` functions from `anon`. This leaves human access and all stored records unchanged.

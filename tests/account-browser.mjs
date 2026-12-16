@@ -1,3 +1,4 @@
+import {humanBrowser} from './division-browser.mjs'
 import {chromium} from 'playwright'
 import {build,preview} from 'vite'
 import {existsSync} from 'node:fs'
@@ -9,8 +10,9 @@ process.env.VITE_GOOGLE_LOGIN='true'
 await build({base:'./',build:{outDir:'.review/login-preview'}})
 const server=await preview({build:{outDir:'.review/login-preview'},preview:{host:'127.0.0.1',port:0,strictPort:true}})
 const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined)})
+const driver=await chromium.launch({executablePath:process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined)})
 const base='http://127.0.0.1:'+server.httpServer.address().port
+const browser=humanBrowser(driver,base)
 const invite='a'.repeat(64)
 try {
  for (const [width,locale] of [[320,'he-IL'],[1440,'en-US']]){

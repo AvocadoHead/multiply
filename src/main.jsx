@@ -8,6 +8,8 @@ import {clearInk,cornerGrid,reverseExpansion} from './replay.js'
 import lensText from './locales/lens.js'
 import {currentChallenge} from './History.jsx'
 import {openingGroup} from './Groups.jsx'
+import {division,profile} from './division.js'
+import divisions from './locales/divisions.js'
 import {countPractice} from './online.js'
 import {historySize,readHistory,recordFinish} from './history.js'
 import progressText from './locales/progress.js'
@@ -32,8 +34,8 @@ import {locales, detect, displayName, isRtl, getText, numberPrinter} from './i18
 import './style.css'
 
 const storage = {
-  get(key) { try {return localStorage.getItem('multiply.v1.'+key)} catch {return null} },
-  set(key,value) { try {localStorage.setItem('multiply.v1.'+key,value)} catch { /* Private browsing */ } }
+  get(key) { try {return localStorage.getItem(profile+key)} catch {return null} },
+  set(key,value) { try {localStorage.setItem(profile+key,value)} catch { /* Private browsing */ } }
 }
 
 const levelOf=game=>game.range?.join('-') || (boardSide(game)===largeSide ? '1-100' : '1-10')
@@ -162,7 +164,7 @@ function App() {
   useEffect(()=>{
     const changed=()=>{
       if(!large && !game.range) setTarget(currentChallenge())
-      if(openingGroup()) {
+      if(division==='human' && openingGroup()) {
         // A new invite may arrive while the previous group is still open.
         setGroupVisit(visit=>visit+1)
         open('groups')
@@ -181,7 +183,7 @@ function App() {
   })
   const [automatic,setAutomatic] = useState(deviceLanguage)
   const [tilted,setTilted] = useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches && storage.get("tilt")!=="false")
-  const [dialog,setDialog] = useState(()=>openingGroup() ? 'groups' : target && game.times.length<pairCount ? 'challenge' : null)
+  const [dialog,setDialog] = useState(()=>division==='human' && openingGroup() ? 'groups' : target && game.times.length<pairCount ? 'challenge' : null)
   const [look,setLook] = useState(()=>getLook(storage.get("theme")))
   const [lookOpen,setLookOpen]=useState(false)
   const [sound,setSound] = useState(()=>{
@@ -634,10 +636,10 @@ function App() {
   const boardSize=boardSide(visible)
   const manual=zoom>1
   const increment=large ? 2 : .25
-  const heading=math ? '1 × 2' : t.title
+  const heading=division==='agent' ? divisions[language][1] : math ? '1 × 2' : t.title
   const mode=[ready && 'ready-mode',study && 'study-mode',words?'word-mode':keypad && 'show-keys',complete && 'round-end'].filter(Boolean).join(' ')
   return <>
-    <main data-size={boardSize} className={mode} data-returning={returning ? true : undefined} data-replay={replaying ? erasing ? 'erase' : 'return' : undefined}>
+    <main data-division={division} data-size={boardSize} className={mode} data-returning={returning ? true : undefined} data-replay={replaying ? erasing ? 'erase' : 'return' : undefined}>
       <header className="masthead" inert={!!returning}>
         <div className="identity">
           <h1 className={heading.length>14?'long':''}>{heading}</h1>

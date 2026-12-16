@@ -1,7 +1,8 @@
+import {profile} from './division.js'
 import {boardSide, keyOf, largeSide, side, total} from './game.js'
 
 // Existing 10×10 records stay in place. The 100×100 times have their own best.
-const keys = new Map([[5,'multiply.v1.history.5'],[side,'multiply.v1.history'],[largeSide,'multiply.v1.history.100']])
+const keys = new Map([[5,profile+'history.5'],[side,profile+'history'],[largeSide,profile+'history.100']])
 const unsaved = new Map()
 const limit = 30
 const empty = () => ({count:0, total:0, best:null, recent:[]})

@@ -1,3 +1,4 @@
+import {checkDivisions,humanBrowser} from './division-browser.mjs'
 import {checkFinishFlow,checkCornerReturn} from './finish-flow.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -442,6 +443,8 @@ try {
     url = `http://127.0.0.1:${server.httpServer.address().port}/`
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
+  await checkDivisions(browser,url)
+  browser=humanBrowser(browser,url)
   await checkFinishFlow(browser,url)
   await checkCornerReturn(browser,url)
   await checkAppearance(browser,url)

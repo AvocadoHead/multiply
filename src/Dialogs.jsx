@@ -1,5 +1,7 @@
 import React, {useEffect, useRef, useState, useMemo} from 'react'
-import {ChevronLeft, Check, Flag, MonitorSmartphone, Play, RotateCcw, Search, X} from 'lucide-react'
+import {division} from './division.js'
+import divisions from './locales/divisions.js'
+import {Bot, UserRound, ChevronLeft, Check, Flag, MonitorSmartphone, Play, RotateCcw, Search, X} from 'lucide-react'
 import {Seconds} from './Clock.jsx'
 import Microphone from './Microphone.jsx'
 import community from './locales/community.js'
@@ -53,6 +55,8 @@ export default function Dialog({kind, close, prepare, format, t, language, choic
   const [panel,setPanel]=useState(null)
   const [localBoard,setLocalBoard]=useState(historyProps.size)
   const [,refreshLocal]=useState(0)
+  const [group,setGroup]=useState(division)
+  const divisionText=divisions[language] || divisions.en
   const [worldBoard,setWorldBoard]=useState(kind==='world' ? ranked || 10 : historyProps.size)
   const labels=community[language] || community.en
   const page=panel || kind
@@ -88,14 +92,21 @@ export default function Dialog({kind, close, prepare, format, t, language, choic
         </button>
       </div>}
       {page==='world' && <>
+        <div className="rank-division" role="group" aria-label={labels[0]}>
+          {['human','agent'].map((kind,i)=><button key={kind} data-division={kind}
+            aria-pressed={group===kind} onClick={()=>setGroup(kind)}>
+            {!math && (i ? <Bot size={18}/> : <UserRound size={17}/>)}{divisionText[i]}
+          </button>)}
+        </div>
         <nav className="rank-switch" aria-label={controls.compare}>
           {[5,10,100].map(n=><button key={n} data-world-board={n} aria-pressed={worldBoard===n}
             onClick={()=>setWorldBoard(n)}><bdi dir="ltr">{format(1)}–{format(n)}</bdi></button>)}
         </nav>
-        <World key={worldBoard} size={worldBoard} score={ranked===worldBoard?score:null} {...{language,format,labels}}/>
+        <World key={group+worldBoard} size={worldBoard} score={group===division && ranked===worldBoard?score:null}
+          {...{language,format,labels,group,divisionText}}/>
       </>}
       {page==='round' && <RoundReport {...{game,stats,format,t,lens,language,ranked}}
-        compare={()=>{setWorldBoard(ranked);setPanel('world')}}/>}
+        compare={()=>{setGroup(division);setWorldBoard(ranked);setPanel('world')}}/>}
       {page==='feedback' && <Feedback {...{language,labels}}/>}
       {page==='history' && <>
         <nav className="rank-switch" aria-label={controls.local}>
@@ -106,7 +117,7 @@ export default function Dialog({kind, close, prepare, format, t, language, choic
           target={localBoard===10 ? historyProps.target : null}
           stats={localBoard===historyProps.size ? historyProps.stats : readHistory(localBoard)}
           setStats={next=>{if(localBoard===historyProps.size) historyProps.setStats(next);else refreshLocal(v=>v+1)}}
-          setPanel={panel=>{if(panel==='world') setWorldBoard(localBoard);setPanel(panel)}}/>
+          setPanel={panel=>{if(panel==='world') {setGroup(division);setWorldBoard(localBoard)} setPanel(panel)}}/>
       </>}
       {page==='groups' && <Groups {...{language,format,t}} score={ranked===10?score:null}/>}
       {page==='language' && <LanguageMenu {...{language,choice,automatic,select,t}}/>}

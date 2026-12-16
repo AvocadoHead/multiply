@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react'
 import {ArrowUpRight, Check, MessageCircle, RefreshCw, Trophy} from 'lucide-react'
 import {roundText} from './locales/round-controls.js'
 import finish from './locales/finish.js'
+import {division,automated,eligible,minimumTime,rankingBest} from './division.js'
 import {compareRound} from './results.js'
 import {readHistory} from './history.js'
 import {worldRequest, sendFeedback} from './online.js'
@@ -74,7 +75,7 @@ function Score({ms,format}) {
   return <bdi className="score" dir="ltr">{duration(ms,format)}<small>.{String(ms%1000).padStart(3,'0').replace(/\d/g,n=>format(Number(n)))}</small></bdi>
 }
 
-function Entry({best,me,countries,labels,format,busy,request,allowCountry}) {
+function Entry({best,me,countries,labels,format,busy,request,allowCountry,divisionName}) {
   const [name,setName]=useState(me?.nickname||'')
   const [country,setCountry]=useState(me?.country||'')
   const nickname=name.trim().normalize('NFC')
@@ -85,7 +86,7 @@ function Entry({best,me,countries,labels,format,busy,request,allowCountry}) {
     event.preventDefault()
     if(changed && !invalid && !busy) request('share',entry)
   }}>
-    <small>{labels[4]} {labels[19]}</small>
+    <small><strong>{divisionName}</strong> · {labels[4]} {labels[19]}</small>
     <div className="player-details">
       <label>{labels[16]}
         <input dir="auto" autoComplete="off" spellCheck="false" value={name} maxLength={18}
@@ -110,45 +111,54 @@ function Entry({best,me,countries,labels,format,busy,request,allowCountry}) {
   </form>
 }
 
-export function World({language,format,labels,score,size=10}) {
+export function World({language,format,labels,score,size,group,divisionText}) {
   const [table,setTable]=useState(null)
   const [busy,setBusy]=useState(true)
   const [error,setError]=useState(false)
   const [unavailable,setUnavailable]=useState(false)
   const [editing,setEditing]=useState(false)
-  const [local]=useState(()=>Math.round(readHistory(size).best))
+  const own=group===division
+  const human=group==='human'
+  const divisionName=divisionText[human?0:1]
+  const [local]=useState(()=>own ? readHistory(size) : null)
   const countries=useMemo(()=>countryNames(language),[language])
   async function request(action,entry) {
     setBusy(true)
     setError(false)
+    setUnavailable(false)
     try {
-      const next=await worldRequest(action,entry,size)
+      const next=await worldRequest(action,entry,size,group)
       setTable(next)
       setEditing(false)
     } catch (error) {if(error.boardUnavailable) setUnavailable(true);else setError(true)}
     finally {setBusy(false)}
   }
   useEffect(()=>{request('list')},[])
-  const me=table?.me
-  const comparison=table && compareRound(score,table)
+  const me=own ? table?.me : null
+  const minimum=minimumTime(size,group)
+  const valid=eligible(score,size,group)
+  const comparison=valid && table && compareRound(score,table)
   const words=finish[language] || finish.en
-  const minimum = size===5 ? 3000 : size===100 ? 1010000 : 11000
   const controls=roundText(language)
-  const best=local>=minimum && local<1e9 ? Math.min(local,me?.best??Infinity) : me?.best
+  const best=own ? rankingBest(local,score,me?.best,size,group) : null
   const boardName=format(1)+'–'+format(size)
   const boardNote=size===10 ? labels[3] : labels[3].includes('1–10') ?
     labels[3].replace('1–10',boardName) : <bdi dir="ltr">{boardName}</bdi>
   return <div className="community world" aria-busy={busy}>
-    <div className="world-head">
-      <span>{boardNote}</span>
-      <button className="tool" data-action="refresh-world" disabled={busy || editing}
+    {!editing && <div className="world-head">
+      <span>{boardNote}
+        {human && (score==null || score>=minimum) && <small className="qualifying-time">{divisionText[2]} <bdi dir="ltr">{duration(minimum,format)}</bdi></small>}
+      </span>
+      <button className="tool" data-action="refresh-world" disabled={busy}
         aria-label={labels[18]} onClick={()=>request('list')}><RefreshCw size={17}/></button>
-    </div>
-    {score!=null && <div className="round-comparison" aria-live="polite">
+    </div>}
+    {!editing && score!=null && <div className="round-comparison" aria-live="polite">
       <div><span>{words[2]}</span><Score ms={score} format={format}/></div>
       {comparison ? <div className="projected-rank">
         <span>{comparison.shared ? labels[15] : words[3]}</span>
         <bdi dir="ltr">{format(comparison.rank)}{comparison.lowerBound?'+':''}</bdi>
+      </div> : !valid && score<minimum ? <div className="warning">
+        <span>{divisionText[2]}</span><bdi dir="ltr">{duration(minimum,format)}</bdi>
       </div> : busy && <span>…</span>}
     </div>}
     {score==null && busy && !table && <p role="status">…</p>}
@@ -159,11 +169,11 @@ export function World({language,format,labels,score,size=10}) {
         {words[5]} <bdi dir="ltr">−<Score ms={comparison.gap} format={format}/></bdi>
       </p>}
       {me && !editing && !comparison?.shared && <p className="rank" role="status"><Trophy size={19}/>{labels[15]} · {format(me.rank)}</p>}
-      {best!=null && score!=null && best!==score && !editing && <div className="faster-board">
+      {best!=null && score!=null && best!==score && valid && !editing && <div className="faster-board">
         <span>{words[4]}</span><Score ms={best} format={format}/>
       </div>}
       {best && (editing ?
-        <Entry {...{best,me,countries,labels,format,busy,request}} allowCountry={size===10}/> :
+        <Entry {...{best,me,countries,labels,format,busy,request,divisionName}} allowCountry={human && size===10}/> :
         <button className="publish" data-action="open-entry" disabled={busy} onClick={()=>setEditing(true)}>
           {me?labels[18]:labels[1]}<Score ms={best} format={format}/>
         </button>)}
@@ -178,6 +188,11 @@ export function World({language,format,labels,score,size=10}) {
             </li>)}
         </ol>}
     </>}
+    {!own && !automated && <a className="division-link" data-action="play-division" href={human?'./':'?agent=1'}>
+      {language==='he' ? (human?'חזרה למשחק הרגיל':'משחק כסוכן AI') :
+        language==='en' ? (human?'Return to human play':'Play as an AI agent') :
+        <><span aria-hidden="true">▶</span> {divisionName}</>} <ArrowUpRight size={15}/>
+    </a>}
     {size!==10 && table && <small className="local-label">{controls.selfReported}</small>}
     <Privacy language={language}/>
   </div>

@@ -9,7 +9,8 @@
       const stocks = {light:'#f6f0df', dark:'#20211f', color:'#eae6fa', forest:'#183128', gold:'#ffebcc', silver:'#dbe5ef'}
       let palette = 'light'
       try {
-        const saved = localStorage.getItem('multiply.v1.theme')
+        const agent = navigator.webdriver || new URLSearchParams(location.search).get('agent')==='1'
+        const saved = localStorage.getItem(agent ? 'multiply.v1.agent.theme' : 'multiply.v1.theme')
         if (Object.hasOwn(stocks, saved)) palette = saved
       } catch { /* Use paper when storage is unavailable. */ }
       document.documentElement.dataset.theme = palette
@@ -22,11 +23,11 @@
     <meta name="description" content="One multiplication, two mirror squares. Fill a 10 × 10 board in 55 turns, in your own time." />
     <link rel="icon" type="image/svg+xml" href="./mark.svg"/>
     <title>Times Tables</title>
-    <script type="module" crossorigin src="./assets/index-Bbx4xtsX.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/translations-COfbeOmO.js">
+    <script type="module" crossorigin src="./assets/index-CYkBbvcR.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/translations-BRrPsCTN.js">
     <link rel="modulepreload" crossorigin href="./assets/community-C-cAd44A.js">
     <link rel="modulepreload" crossorigin href="./assets/numbers-DjO7kJMi.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BAtWL3u6.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DUK4Hbk_.css">
   </head>
   <body>
     <div id="root"></div>
