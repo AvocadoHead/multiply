@@ -113,8 +113,8 @@ export async function checkMotion(browser, url) {
         const rest=await camera.evaluate(settle)
         assert.ok(Math.abs(rest.scale-1)<.01 && !rest.aim,'The camera must linger on the full board')
         await page.clock.fastForward(870-hold)
-        // Motion is already in progress before the previous highlight fades.
-        assert.ok(await camera.locator('td.fresh').count()>0)
+        // Touch gets a brief flash without keeping the previous question lit.
+        assert.equal(await camera.locator('td.fresh').count()>0,!mobile)
         const next=await camera.evaluate(settle)
         if(turn<2) {
           assert.equal(next.aim,board.deck[turn+1].join('-'))

@@ -18,7 +18,7 @@ import StudyTools from './StudyTools.jsx'
 import studyText from './locales/study.js'
 import Board from './Board.jsx'
 import Appearance from './Appearance.jsx'
-import {activePalette, getLook, palettes} from './appearance.js'
+import {getLook, palettes} from './appearance.js'
 import Dialog from './Dialogs.jsx'
 import {useChime} from "./useChime.js"
 import toolNames from "./locales/tools.js"
@@ -211,13 +211,14 @@ function App() {
   const feedbackStyle=feedback || (bloom && !answer ? 'right' : '')
   const complete=count===pairCount
   const pair=game.deck[count]
-  const [elapsed,readTime,saveTime]=useClock(game,!study && !complete && !dialog)
+  const [elapsed,readTime,saveTime]=useClock(game,!study && !complete && !dialog && !lookOpen)
   const accumulated=total(game.times)
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
   const zen=zenText[language] || zenText.en
   const labels=studyText[language] || studyText.en
   const progress=progressText[language] || progressText.en
+  const manualPair=useRef(null)
   const voice = useVoice(language,raw=>flushSync(()=>submit(raw,true)),reason=>{
     if(reason==='speech') {
       if(!complete) setFeedback('speech')
@@ -225,10 +226,13 @@ function App() {
       setMicError(reason)
       setDialog('mic')
     }
-  },size*size,pair ? pair[0]*pair[1] : null)
-  const displayed=voice.partial!=null ? String(voice.partial) : answer
+  },size*size,pair ? pair[0]*pair[1] : null,
+    ()=>!!(study || complete || dialog || clockOpen || lookOpen || (pair && manualPair.current===pair)))
+  const previewAnswer=(!answer || wrong) ? voice.partial : null
+  const displayed=previewAnswer!=null ? String(previewAnswer) : answer
   const handsFree=voice.listening && voice.settings?.continuous
-  const rapid=!study && !complete && (voice.listening || words || !!bloom?.quick)
+  const touchPlay=matchMedia('(pointer: coarse)').matches
+  const rapid=!study && !complete && (touchPlay || voice.listening || words || !!bloom?.quick)
   // A manual fit holds the overview until the next question.
   const following=!expansion && follow && game!==fitted
   const playing=!study && !dialog && !complete && !lookOpen
@@ -236,7 +240,7 @@ function App() {
     playing && !voice.listening,accumulated+elapsed,volume,answers,
     {music,playing,listening:voice.listening})
   const [,soundLabel,keyLabel]=toolNames[language] || toolNames.en
-  const theme=activePalette(look,count,!!showcase)
+  const theme=look
   const light=theme!=="dark" && theme!=="forest"
   const input=useRef(null)
   useLayoutEffect(()=>{
@@ -274,7 +278,7 @@ function App() {
   },[celebrate,study,dialog,clockOpen,lookOpen,game])
 
   function submit(raw,spoken=false) {
-    if (study || complete || !raw.trim()) return
+    if (study || dialog || clockOpen || lookOpen || complete || !raw.trim()) return
     const value=parseAnswer(raw,language,size*size)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
@@ -305,22 +309,31 @@ function App() {
       countPractice('finish')
     }
     // Accept the next answer while the solved squares are lighting up.
-    setBloom(finished ? null : {pair,quick:spoken || words})
+    setBloom(finished ? null : {pair,quick:touchPlay || spoken || words})
     if(finished) setCelebrate(true)
     setAnswer('')
     setFeedback('')
   }
+  function editAnswer(next) {
+    // Typed input owns this question while it has a draft, not the mic session.
+    if(manualPair.current!==pair) voice.discard()
+    manualPair.current=next ? pair : null
+    setAnswer(next)
+    setFeedback('')
+  }
   function press(key) {
-    if (study || dialog || complete) return
-    if(key==='enter' && voice.partial!=null) {
-      voice.confirm()
-      return
-    }
-    voice.stop()
-    if (key==='enter') submit(answer)
-    else {
-      setAnswer(key==='backspace' ? answer.slice(0,-1) : digits((wrong?'':answer)+key,large ? 5 : 3))
-      setFeedback('')
+    if (study || dialog || clockOpen || lookOpen || complete) return
+    if(key==='enter') {
+      if(previewAnswer!=null) {
+        voice.confirm()
+        return
+      }
+      if(!answer.trim()) return
+      voice.discard()
+      manualPair.current=null
+      flushSync(()=>submit(answer))
+    } else {
+      editAnswer(key==='backspace' ? answer.slice(0,-1) : digits((wrong || (words && /\p{L}/u.test(answer)) ? '' : answer)+key,large ? 5 : 3))
     }
   }
   useEffect(()=>{
@@ -343,8 +356,8 @@ function App() {
       }
       if(complete) return
       if(key==='Escape' && zoom>1) { handZoom(1); return }
-      if(key==='Escape') {voice.stop();setWords(false);setAnswer('');setFeedback('');return}
-      if(key==='Enter' && voice.partial!=null && event.target.closest?.('[data-action=mic]')) {
+      if(key==='Escape') {voice.stop();setWords(false);editAnswer('');return}
+      if(key==='Enter' && previewAnswer!=null && event.target.closest?.('[data-action=mic]')) {
         event.preventDefault()
         if(!event.repeat) press('enter')
         return
@@ -353,10 +366,8 @@ function App() {
       if(words && event.target===input.current && key!=='Enter') return
       if(/^\p{L}$/u.test(key)) {
         event.preventDefault()
-        voice.stop()
         setWords(true)
-        setAnswer((wrong || !words ? '' : answer)+key)
-        setFeedback('')
+        editAnswer((wrong || !words ? '' : answer)+key)
         input.current?.focus({preventScroll:true})
         return
       }
@@ -498,6 +509,7 @@ function App() {
   function startVoice(options) {
     setDialog(null)
     setFeedback('')
+    manualPair.current=null
     setAnswer('')
     voice.start(options)
   }
@@ -511,12 +523,10 @@ function App() {
     else open('mic')
   }
   function toggleWords() {
-    voice.stop()
     input.current?.blur()
     flushSync(()=>{
       setWords(!words)
-      setAnswer('')
-      setFeedback('')
+      editAnswer('')
     })
     if(!words) input.current?.focus()
   }
@@ -583,15 +593,13 @@ function App() {
               <input ref={input} type="text" dir="auto" inputMode={words?'text':'none'} enterKeyHint="done" maxLength={80} autoComplete="off" spellCheck="false"
                 aria-label={t.answer+' '+format(pair[0])+' × '+format(pair[1])+' = ?'} aria-invalid={wrong}
                 onFocus={e=>e.target.select()}
-                onClick={()=>voice.stop()}
-                placeholder={voice.partial!=null ? format(voice.partial) : words || voice.listening ? '' : '?'}
-                value={(voice.partial!=null ? '' : answer).replace(/[0-9]/g,d=>format(Number(d)))}
+                placeholder={previewAnswer!=null ? format(previewAnswer) : words || voice.listening ? '' : '?'}
+                value={(previewAnswer!=null ? '' : answer).replace(/[0-9]/g,d=>format(Number(d)))}
                 onChange={event=>{
-                  voice.stop()
                   const text=event.target.value
-                  if(/\p{L}/u.test(text)) setWords(true)
-                  setAnswer(words || /\p{L}/u.test(text) ? text : digits(text,large ? 5 : 3))
-                  setFeedback('')
+                  const hasWords=/\p{L}/u.test(text)
+                  if(hasWords) setWords(true)
+                  editAnswer(words || hasWords ? text : digits(text,large ? 5 : 3))
                 }}/>
             </div>
             <div className="input-tools">
@@ -604,7 +612,7 @@ function App() {
             </div>
             <div className={'feedback '+feedbackStyle} role="status">
               {voice.recovering ? <span className="reconnecting">{voiceCopy[2]}</span> :
-                voice.listening && voice.partial!=null ? voiceCopy[2] :
+                voice.listening && previewAnswer!=null ? voiceCopy[2] :
                 handsFree && voice.quiet ? <button data-action="retry-voice" onClick={voice.retry}>
                   <RefreshCw size={14}/>{t.retry} · {voiceCopy[0]}
                 </button> :

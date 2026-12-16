@@ -5,13 +5,14 @@ export async function checkAppearance(browser,url) {
   for(const width of [320,390,1440]){
     const mobile=width<500
     const ctx=await browser.newContext({viewport:{width,height:width===320?640:844},locale:mobile?'he-IL':'en-US',
-      isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'})
+      isMobile:mobile,hasTouch:mobile,reducedMotion:'no-preference'})
     const page=await ctx.newPage()
     try{
       await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(url).origin ? route.continue() : route.abort())
       await page.addInitScript(seed=>{
         localStorage.setItem('multiply.v1.board',JSON.stringify(seed))
         localStorage.setItem('multiply.v1.sound','off')
+        localStorage.setItem('multiply.v1.tilt','false')
       },newBoard(()=>.998))
       const action=name=>page.locator('[data-action='+name+']')
       const look=name=>page.locator('[data-look='+name+']')
@@ -42,8 +43,8 @@ export async function checkAppearance(browser,url) {
       await page.reload()
       await palette('gold')
       await action('theme').click()
-      await look('cycle').click()
-      await palette('light')
+      assert.equal(await look('cycle').count(),0)
+      assert.equal(await look('gold').getAttribute('aria-pressed'),'true')
       await action('theme').click()
       async function answer(n) {
         if(mobile) {
@@ -57,9 +58,9 @@ export async function checkAppearance(browser,url) {
       const expected=before.a*before.b
       await answer(expected===1?2:1)
       await page.locator('input[aria-invalid=true]').waitFor()
-      await palette('light')
+      await palette('gold')
       await answer(expected)
-      await palette('forest')
+      await palette('gold')
       await page.locator('.progress[data-count="1"]').waitFor()
       assert.equal(await page.locator('td[data-filled=true] .product').count(),before.a===before.b?1:2)
       const next=await moment()

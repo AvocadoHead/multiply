@@ -26,7 +26,11 @@ function transcript(text) {
 function readNumber(result,language,prefix,max) {
   for(let i=0;i<result.length;i++) {
     const text=transcript(result[i].transcript)
-    const whole=parseAnswer(text,language,max)
+    // Some Hebrew results include the spoken lead-in. Keep it anchored so
+    // stray numbers from the rest of a sentence aren't treated as an answer.
+    const candidate=language.startsWith('he') ?
+      text.replace(/^התשובה(?:\s+היא)?(?:\s*[:：]\s*|\s+)/u,'') : text
+    const whole=parseAnswer(candidate,language,max)
     if(whole!=null) return whole
     if(prefix && text.startsWith(prefix) && /^[\s,،，]/u.test(text.slice(prefix.length))) {
       const tail=text.slice(prefix.length).replace(/^[\s,،，]+/u,'')
@@ -81,11 +85,12 @@ export function speechReader(language,max=100) {
     return {finals,partial}
   }
   read.confirmPreview=()=>{
-    if(!pending) return
+    if(!pending) return false
     recovered=pending
     last=pending.slot
     previous=pending.text
     pending=undefined
+    return true
   }
   read.beginSpeech=()=>{if(recovered) recovered.newSpeech=true}
   return read

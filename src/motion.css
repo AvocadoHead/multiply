@@ -26,6 +26,9 @@
 }
 .play[data-rapid] .paper-stack th .selected {font-size:1em;transform:scale(1.18)}
 .play[data-rapid] .paper-stack td.fresh .product {animation-name:quick-bloom}
+.play[data-rapid] .paper-stack td.fresh::before {content:none}
+.play[data-rapid] .paper-stack .mystery,.play[data-rapid] .paper-stack td.mirror .array-mark {animation:none}
+
 @keyframes quick-bloom {
   0% {transform:scale(.94)}
   40% {transform:scale(var(--peak))}
