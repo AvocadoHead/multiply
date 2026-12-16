@@ -63,30 +63,31 @@ function start() {
     window.dataLayer=window.dataLayer || []
     tag('consent','default',{analytics_storage:'granted',ad_storage:'denied',
       ad_user_data:'denied',ad_personalization:'denied'})
+    // The stream's Google tag can initialize its destination on the js
+    // command itself. Set the defaults before it can read the raw URL or
+    // create root cookies, then configure the stream before the download.
+    const options={...page,send_page_view:false,allow_google_signals:false,
+      allow_ad_personalization_signals:false,cookie_domain:'none',cookie_path:'/multiply/',
+      cookie_prefix:'multiply',cookie_expires:30*86400,cookie_update:false,
+      cookie_flags:'SameSite=Lax;Secure'}
+    tag('set',options)
     tag('js',new Date())
+    tag('config',id,options)
     script=document.createElement('script')
     script.async=true
     script.referrerPolicy='no-referrer'
     script.src='https://www.googletagmanager.com/gtag/js?id='+id
     script.onload=()=>{
       ready=true
-      if(active && analyticsAllowed()) configure()
+      for(const name of pending) send(name)
+      pending=[]
     }
     script.onerror=()=>{active=false;pending=[];script.remove();script=null}
     document.head.append(script)
   } else if(ready) {
     tag('consent','update',{analytics_storage:'granted'})
-    configure()
   }
   send('page_view')
-}
-function configure() {
-  tag('config',id,{...page,send_page_view:false,allow_google_signals:false,
-    allow_ad_personalization_signals:false,cookie_domain:'none',cookie_path:'/multiply/',
-    cookie_prefix:'multiply',cookie_expires:30*86400,cookie_update:false,
-    cookie_flags:'SameSite=Lax;Secure'})
-  for(const name of pending) send(name)
-  pending=[]
 }
 function stop() {
   active=false

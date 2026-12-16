@@ -31,7 +31,17 @@ test('withdrawal clears queued events, even across tabs and during tag download'
   const globals={
     window:{addEventListener:(name,fn)=>{listeners[name]=fn}},
     location:new URL(home),
-    document:{head:{append:script=>scripts.push(script)},createElement:()=>({}),cookie:''},
+    document:{head:{append:script=>{
+      // The real Google tag can send an implicit view during initialization.
+      const commands=window.dataLayer.map(args=>Array.from(args))
+      assert.deepEqual(commands.map(([op])=>op),['consent','set','js','config'])
+      const defaults=commands[1][1]
+      assert.equal(defaults.send_page_view,false)
+      assert.equal(defaults.cookie_path,'/multiply/')
+      assert.equal(defaults.page_location,home)
+      assert.deepEqual(commands[3][2],defaults)
+      scripts.push(script)
+    }},createElement:()=>({}),cookie:''},
     localStorage:{getItem:key=>prefs.get(key),setItem:(key,value)=>prefs.set(key,value),removeItem:key=>prefs.delete(key)}
   }
   for(const [key,value] of Object.entries(globals)){
