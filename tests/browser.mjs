@@ -338,11 +338,11 @@ async function play(browser, url, width, height, locale, reduced = false) {
         assert.equal(moving, false, 'Long animations under reduced motion')
       }
       if (turn===1 && !reduced) {
-        await page.waitForFunction(() => {
+        await page.waitForFunction(name => {
           const el=document.querySelector('td.fresh .product')
-          return el && getComputedStyle(el).animationName==='answer-bloom' &&
+          return el && getComputedStyle(el).animationName===name &&
             new DOMMatrix(getComputedStyle(el).transform).a>1.04
-        })
+        }, mobile ? 'quick-bloom' : 'answer-bloom')
       }
       if (turn === 55) await page.locator('.summary').waitFor()
       else await page.locator(`${question}:not([data-a="${a}"][data-b="${b}"])`).waitFor()

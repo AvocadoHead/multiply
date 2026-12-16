@@ -6,8 +6,6 @@ export const palettes = {
   gold: '#ffebcc',
   silver: '#dbe5ef',
 }
-export const looks = [...Object.keys(palettes), 'cycle']
-const rotating = ['light','forest','gold','color','dark']
+export const looks = Object.keys(palettes)
+// Migrate the retired rotating mode to a steady paper palette.
 export const getLook = saved => looks.includes(saved) ? saved : 'light'
-export const activePalette = (look, count = 0, reveal = false) =>
-  look === 'cycle' ? (reveal ? 'silver' : rotating[count % rotating.length]) : getLook(look)

@@ -149,3 +149,11 @@ test('late corrections after a recovered answer do not apply to the next pair',(
   assert.deepEqual(read({results:[result('forty two'),result('six')]}).finals,[6])
   assert.deepEqual(read({results:[result('forty two'),result('six')]}).finals,[])
 })
+
+
+test('spoken seventy accepts digits, Hebrew, a short lead-in and a usable alternative',()=>{
+  for(const words of [['70'],['שבעים'],['התשובה היא שבעים.'],['התשובה: 70'],['שבועים','שבעים']]) {
+    assert.deepEqual(speechReader('he')({results:[result(...words)]}).finals,[70])
+  }
+  assert.deepEqual(speechReader('he')({results:[result('התשובה היא שבעים או שמונים')]}).finals,[null])
+})

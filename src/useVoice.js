@@ -31,6 +31,7 @@ function retire(job,abort=true) {
   clearTimeout(job.settle)
   job.settle=null
   job.confirm=null
+  job.discard=null
   const mic=job.mic
   job.mic=null
   if(!mic) return
@@ -40,7 +41,7 @@ function retire(job,abort=true) {
   }
 }
 
-export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
+export function useVoice(language,onAnswer,onFailure,max=100,expected=null,blocked=()=>false) {
   const [listening,setListening]=useState(false)
   const [settings,setSettings]=useState(null)
   const [quiet,setQuiet]=useState(false)
@@ -48,9 +49,10 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
   const [recovering,setRecovering]=useState(false)
   const current=useRef(null)
   const callbacks=useRef(null)
-  useLayoutEffect(()=>{callbacks.current={onAnswer,onFailure,expected}})
+  useLayoutEffect(()=>{callbacks.current={onAnswer,onFailure,expected,blocked}})
   const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition
   const confirm=useCallback(()=>current.current?.confirm?.() ?? false,[])
+  const discard=useCallback(()=>current.current?.discard?.(),[])
   const stop=useCallback(()=>{
     const job=current.current
     if(!job) return
@@ -101,7 +103,7 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
         const read=speechReader(language==='math' ? mic.lang : language,max)
         const active=()=>current.current===job && job.mic===mic
         let error,receivedNumber=false,lastPreview,startedListening=false,closing=false,pendingSpeech=false
-        let previewSince,speechEnded=false,ended=false,requestedStop=false
+        let previewSince,speechEnded=false,ended=false,requestedStop=false,ignoreUtterance=false
         // Only time pending operations. A healthy, silent microphone can stay
         // open indefinitely without prompting the OS to signal a new session.
         function arm(ms,fn) {
@@ -150,6 +152,7 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
           try {mic.stop()} catch {renew()}
         }
         function deliver(value) {
+          if(callbacks.current.blocked()) return
           if(!continuous) stop()
           if(value==null) callbacks.current.onFailure('speech')
           else {
@@ -158,10 +161,16 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
             callbacks.current.onAnswer(String(value))
           }
         }
+        job.discard=()=>{
+          if(!active()) return
+          // A manual answer supersedes this utterance but doesn't close the mic.
+          if(!read.confirmPreview() && (pendingSpeech || speechEnded)) ignoreUtterance=true
+          cancelPreview()
+        }
         // A tap on ✓ can accept any live preview. Share the same result slot
         // with automatic recovery so a delayed final never scores it twice.
         job.confirm=()=>{
-          if(!active() || error || document.hidden || lastPreview==null) return false
+          if(!active() || error || document.hidden || callbacks.current.blocked() || lastPreview==null) return false
           const answer=lastPreview
           read.confirmPreview()
           cancelPreview()
@@ -179,7 +188,7 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
         // Give revisions time to turn e.g. "forty" into "forty two".
         function settlePreview() {
           if(lastPreview==null || lastPreview!==callbacks.current.expected ||
-              requestedStop || error || document.hidden) return false
+              requestedStop || error || document.hidden || callbacks.current.blocked()) return false
           if(job.settle!=null) return true
           if(continuous && !closing) clearTimeout(job.timer)
           const wait=Math.max(160,800-(performance.now()-previewSince))
@@ -203,6 +212,7 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
           ready()
           if(speechEnded || job.settle!=null) cancelPreview()
           speechEnded=false
+          ignoreUtterance=false
           read.beginSpeech()
           if(!continuous || pendingSpeech) return
           pendingSpeech=true
@@ -222,12 +232,22 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
           ready()
           if(continuous) clearTimeout(job.timer)
           pendingSpeech=false
+          ignoreUtterance=false
           if(!settlePreview()) cancelPreview()
         }
         mic.onresult=event=>{
           if(!active() || error || ended) return
           const {finals,partial:preview}=read(event)
           ready()
+          if(ignoreUtterance || callbacks.current.blocked()) {
+            if(preview!==undefined) read.confirmPreview()
+            cancelPreview()
+            if(finals.length || preview===undefined) {
+              ignoreUtterance=pendingSpeech=speechEnded=false
+              if(continuous && !closing) clearTimeout(job.timer)
+            }
+            return
+          }
           if(!finals.length && preview===undefined && settlePreview()) return
           const changed=finals.length || preview!==lastPreview
           if(changed) {
@@ -314,5 +334,5 @@ export function useVoice(language,onAnswer,onFailure,max=100,expected=null) {
     stop()
     start(settings)
   }
-  return {available:Boolean(Recognition),listening,settings,partial,recovering,quiet,confirm,retry,start,stop}
+  return {available:Boolean(Recognition),listening,settings,partial,recovering,quiet,confirm,discard,retry,start,stop}
 }

@@ -690,10 +690,82 @@ async function checkDroppedSpeech(browser,url,locale) {
   } finally {await page.close()}
 }
 
+async function checkMixedTouchInput(browser,url) {
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+    locale:'he-IL',timezoneId:'Asia/Jerusalem',userAgent:'Mozilla/5.0 (Linux; Android 14) Chrome/138.0.0.0 Mobile'})
+  try {
+    page.setDefaultTimeout(5000)
+    await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(url).origin ? route.continue() : route.abort())
+    const board=newBoard(()=>.999)
+    const first=[70,80,90,100,1]
+    const rank=pair=>{const index=first.indexOf(pair[0]*pair[1]);return index<0 ? first.length : index}
+    board.deck.sort((a,b)=>rank(a)-rank(b))
+    await page.addInitScript(simulateMicrophones,board)
+    await page.addInitScript(()=>localStorage.setItem('multiply.v1.theme','cycle'))
+    await page.goto(url)
+    const mic=page.locator('[data-action=mic]')
+    const count=async n=>page.locator('.progress[data-count="'+n+'"]').waitFor()
+    const key=k=>page.locator('[data-key="'+k+'"]').tap()
+    const field=page.locator('.equation input')
+    await page.locator('html[data-theme=light]').waitFor()
+    await mic.tap()
+    await page.locator('#hands-free').check()
+    await page.locator('dialog .primary').tap()
+    await page.waitForFunction(()=>window.mockMic.starts.length===1)
+
+    // Test the actual miss: no usable number, then tap and enter 70 manually.
+    await page.evaluate(()=>window.mockMic.current.final('מילה לא ברורה'))
+    await field.tap()
+    await key(7)
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.onspeechstart()
+      mic.onresult({resultIndex:mic.results.length,results:[...mic.results,
+        Object.assign([{transcript:'שבעים'}],{isFinal:false})]})
+    })
+    assert.equal(await field.inputValue(),'7')
+    await key(0)
+    await key('enter')
+    await count(1)
+    await page.evaluate(()=>window.mockMic.current.final('שבעים'))
+    await count(1)
+    assert.equal(await field.getAttribute('aria-invalid'),'false','Late 70 must not be applied to the new question')
+    await page.evaluate(()=>{
+      const mic=window.mockMic.current
+      mic.onspeechstart()
+      mic.final('התשובה היא שמונים.')
+    })
+    await count(2)
+
+    // A native input edit and a real Enter press work with the same mic session.
+    await field.fill('90')
+    await field.press('Enter')
+    await count(3)
+    assert.equal(await mic.getAttribute('aria-pressed'),'true')
+    assert.deepEqual(await page.evaluate(()=>[window.mockMic.starts.length,!!window.mockMic.current.aborted]),[1,false])
+
+    // Enqueue multiple keypad events without letting the browser paint a frame.
+    // If a solve effect blocks the next question, this can't advance twice.
+    const burst=await page.evaluate(async()=>{
+      const tap=async k=>{document.querySelector('[data-key="'+k+'"]').click();await Promise.resolve()}
+      await tap(1); await tap(0); await tap(0); await tap('enter')
+      const anim=document.querySelector('td.fresh .product')
+      const duration=anim && getComputedStyle(anim).animationDuration
+      await tap(1); await tap('enter')
+      return {duration,count:document.querySelector('.progress').dataset.count}
+    })
+    assert.deepEqual(burst,{duration:'0.25s',count:'5'})
+    await mic.tap()
+    await page.locator('[data-action=mic][aria-pressed=false]').waitFor()
+    console.log('Passed Android-sized mixed input: missed 70, manual fallback, stale final, continued speech, native input and no animation wait')
+  } finally {await page.close()}
+}
+
 export async function checkMicrophones(browser, url) {
   for(const locale of ['en-US','he-IL']) await checkDroppedSpeech(browser,url,locale)
   await checkVoice(browser, url, false)
   await checkVoice(browser, url, true)
+  await checkMixedTouchInput(browser,url)
   await checkLongAndroidSession(browser, url)
   await checkRapidSpeech(browser,url)
   await finishByVoice(browser,url)
