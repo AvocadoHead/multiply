@@ -8,6 +8,15 @@ export const roundControls = {
     waiting:'הדירוג המקוון ללוח הזה עדיין לא זמין. התוצאות האישיות נשמרות במכשיר.',
     selfReported:'דירוג ידידותי לפי זמן משחק פעיל, בהצטרפות מרצון.',
   },
+  ur: {
+    round:'یہ راؤنڈ', compare:'اوقات کا موازنہ', local:'اس ڈیوائس پر', world:'دنیا بھر میں',
+    personalRank:'اس ڈیوائس پر درجہ', best:'اس ڈیوائس کا بہترین وقت', previous:'پچھلے راؤنڈ سے موازنہ',
+    start:'شروع کریں', ready:'تیار ہیں؟', readyHint:'شروع کرتے ہی گھڑی چلنے لگے گی۔',
+    restart:'نیا راؤنڈ', classic:'1–10 پر واپس جائیں', pause:'روکیں', resume:'جاری رکھیں',
+    classicStart:'1–10 کا راؤنڈ تیار کریں', sameStart:'یہی جدول تیار کریں', replaces:'نیا راؤنڈ منتخب جدول کی موجودہ پیش رفت کی جگہ لے گا۔ پچھلے نتائج محفوظ رہیں گے۔',
+    waiting:'اس جدول کی آن لائن درجہ بندی ابھی دستیاب نہیں۔ ذاتی نتائج اس ڈیوائس پر محفوظ رہیں گے۔',
+    selfReported:'یہ دوستانہ درجہ بندی اصل کھیل کے وقت پر مبنی ہے۔ شرکت اختیاری ہے۔',
+  },
   en: {
     round:'This round', compare:'Compare times', local:'This device', world:'Worldwide',
     personalRank:'Rank on this device', best:'Device best', previous:'vs. previous round',

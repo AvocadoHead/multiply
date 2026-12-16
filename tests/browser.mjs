@@ -1,4 +1,5 @@
 import {checkDivisions,humanBrowser} from './division-browser.mjs'
+import {checkUrdu} from './urdu-browser.mjs'
 import {checkFinishFlow,checkCornerReturn} from './finish-flow.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -452,6 +453,7 @@ try {
   await checkCommunity(browser, url)
   await checkHistory(browser, url)
   await checkPauseMenu(browser,url)
+  await checkUrdu(browser,url)
   await checkLevels(browser, url)
   await checkReplay(browser, url)
   await checkStudy(browser, url)

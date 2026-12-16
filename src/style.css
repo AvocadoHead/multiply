@@ -142,6 +142,11 @@ td.fresh {background:var(--wash);outline:0}
 .equation input:focus {box-shadow:0 1px 0 var(--guide)}
 .entry .tool svg {width:23px;height:23px}
 .feedback {position:absolute;justify-content:center;bottom:0;left:50%;transform:translateX(-50%);gap:5px;font-size:14px;line-height:1.12;white-space:nowrap}
+.answer-hint {
+  position:absolute;inset-inline:0;bottom:0;text-align:center;
+  font-size:13px;line-height:1.25;color:var(--quiet);pointer-events:none;
+}
+.entry:has(.feedback:not(:empty)) .answer-hint {visibility:hidden}
 .feedback.right {color:var(--correct)}
 .feedback.wrong,.entry.wrong input {color:var(--signal)}
 .keypad {
