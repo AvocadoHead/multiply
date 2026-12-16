@@ -1,7 +1,7 @@
 import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback} from 'react'
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
-import {Globe2, Aperture, Delete, Check, Sun, Moon, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
+import {Globe2, Delete, Check, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
 import {Flag,RefreshCw} from 'lucide-react'
 import Round from './Round.jsx'
 import lensText from './locales/lens.js'
@@ -17,6 +17,8 @@ import ZenProgress from './ZenProgress.jsx'
 import StudyTools from './StudyTools.jsx'
 import studyText from './locales/study.js'
 import Board from './Board.jsx'
+import Appearance from './Appearance.jsx'
+import {activePalette, getLook, palettes} from './appearance.js'
 import Dialog from './Dialogs.jsx'
 import {useChime} from "./useChime.js"
 import toolNames from "./locales/tools.js"
@@ -164,7 +166,8 @@ function App() {
   const [automatic,setAutomatic] = useState(deviceLanguage)
   const [tilted,setTilted] = useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches && storage.get("tilt")!=="false")
   const [dialog,setDialog] = useState(()=>openingGroup() ? 'groups' : target && game.times.length<pairCount ? 'challenge' : null)
-  const [theme,setTheme] = useState(()=>storage.get("theme")==="light" ? "light":"dark")
+  const [look,setLook] = useState(()=>getLook(storage.get("theme")))
+  const [lookOpen,setLookOpen]=useState(false)
   const [sound,setSound] = useState(()=>{
     const saved=storage.get('sound')
     return saved==='bell' ? 'bell' : ['false','off'].includes(saved) ? 'off' : 'tick'
@@ -228,16 +231,18 @@ function App() {
   const rapid=!study && !complete && (voice.listening || words || !!bloom?.quick)
   // A manual fit holds the overview until the next question.
   const following=!expansion && follow && game!==fitted
-  const playing=!study && !dialog && !complete
+  const playing=!study && !dialog && !complete && !lookOpen
   const {preview,confirm:playAnswer,previewConfirm,enableMusic}=useChime(sound,
     playing && !voice.listening,accumulated+elapsed,volume,answers,
     {music,playing,listening:voice.listening})
-  const [lightLabel,soundLabel,keyLabel]=toolNames[language] || toolNames.en
-  const light = theme==="light"
+  const [,soundLabel,keyLabel]=toolNames[language] || toolNames.en
+  const theme=activePalette(look,count,!!showcase)
+  const light=theme!=="dark" && theme!=="forest"
   const input=useRef(null)
   useLayoutEffect(()=>{
     document.documentElement.dataset.theme=theme
-    document.querySelector("meta[name=theme-color]").content=light?"#f6f0df":"#20211f"
+    document.documentElement.dataset.ink=light?"print":"glow"
+    document.querySelector("meta[name=theme-color]").content=palettes[theme]
   },[theme,light])
 
   useLayoutEffect(()=>{
@@ -256,7 +261,7 @@ function App() {
     return ()=>clearTimeout(id)
   },[bloom])
   useEffect(()=>{
-    if(!celebrate || study || dialog || clockOpen) return
+    if(!celebrate || study || dialog || clockOpen || lookOpen) return
     const id=setTimeout(()=>{
       setCelebrate(false)
       if(won(game)) {
@@ -266,7 +271,7 @@ function App() {
       }
     },4000)
     return ()=>clearTimeout(id)
-  },[celebrate,study,dialog,clockOpen,game])
+  },[celebrate,study,dialog,clockOpen,lookOpen,game])
 
   function submit(raw,spoken=false) {
     if (study || complete || !raw.trim()) return
@@ -320,7 +325,7 @@ function App() {
   }
   useEffect(()=>{
     function handle(event) {
-      if(dialog || clockOpen || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      if(dialog || clockOpen || lookOpen || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       const key=event.key
       if(key===' ' && !words && !complete && !event.target.closest?.('button,select,summary,input[type=range]')) {
         event.preventDefault()
@@ -426,10 +431,9 @@ function App() {
     setTilted(!tilted)
   }
 
-  function flipTheme() {
-    const next=light?'dark':'light'
+  function chooseLook(next) {
     storage.set('theme',next)
-    setTheme(next)
+    setLook(next)
   }
   function toggleMusic(event) {
     if(!music) enableMusic(event.nativeEvent)
@@ -483,6 +487,7 @@ function App() {
   function open(kind) {
     voice.stop()
     setClockOpen(false)
+    setLookOpen(false)
     setMicError(null)
     setDialog(kind)
   }
@@ -538,9 +543,8 @@ function App() {
           </button>
         </div>
         <nav>
-          <Tool action="tilt" label={tilted?t.flat:t.tilt} aria-pressed={tilted && boardSize===side}
-            disabled={boardSize===largeSide} onClick={flipTilt}><Aperture/></Tool>
-          <Tool action="theme" label={lightLabel} aria-pressed={light} onClick={flipTheme}>{light?<Moon/>:<Sun/>}</Tool>
+          <Appearance {...{look,chooseLook,language,tilted}} flatLabel={t.flat} tiltLabel={t.tilt}
+            canTilt={boardSize!==largeSide} toggleTilt={flipTilt} open={lookOpen} setOpen={setLookOpen}/>
           <Clock ms={accumulated+elapsed} musicLabel={zen[2]} {...{music,toggleMusic,language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
             hearLevel={event=>{if(!voice.listening && answers) previewConfirm(event)}}
             mode={sound} change={changeSound} open={clockOpen} setOpen={setClockOpen}

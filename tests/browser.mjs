@@ -6,6 +6,7 @@ import { preview } from 'vite'
 import { checkInputLatency, checkSingleVoiceLatency } from './input-latency.mjs'
 import { checkMotion } from './motion.mjs'
 import { checkPauseMenu } from './pause-menu.mjs'
+import { checkAppearance } from './appearance-browser.mjs'
 import { checkTilt } from './tilt.mjs'
 import { checkLevels } from './levels.mjs'
 import { checkStudy } from './study.mjs'
@@ -116,12 +117,14 @@ async function checkControls(page, mobile, reduced) {
       await page.locator('[data-key="enter"]').waitFor({state:'hidden'})
     }
   }
+  await activate('theme')
   await activate('tilt')
   if (reduced) await expectTilt()
   else await expectFlat()
   await activate('tilt')
   if (reduced) await expectFlat()
   else await expectTilt()
+  await activate('theme')
 
   const clock = tool('clock')
   const checkAudio = page.viewportSize().width === 390
@@ -272,7 +275,9 @@ async function play(browser, url, width, height, locale, reduced = false) {
   async function flipTheme(expected) {
     if (mobile) await theme.tap()
     else await theme.click()
+    await page.locator(`[data-look="${expected}"]`).click()
     await page.locator(`html[data-theme="${expected}"]`).waitFor()
+    await page.keyboard.press('Escape')
   }
   async function answer(n) {
     if (mobile) {
@@ -290,7 +295,7 @@ async function play(browser, url, width, height, locale, reduced = false) {
     await page.locator(locale === 'he-IL' ? 'html[lang=he][dir=rtl]' : 'html[lang=en][dir=ltr]').waitFor()
     const filled = new Set()
     await checkBoard(page, 0, filled)
-    await page.locator('html[data-theme="dark"]').waitFor()
+    await page.locator('html[data-theme="light"]').waitFor()
     await checkLayout(page)
     await checkAxes(page)
     await capture(page, `start-${width}`)
@@ -434,6 +439,7 @@ try {
     url = `http://127.0.0.1:${server.httpServer.address().port}/`
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
+  await checkAppearance(browser,url)
   await checkGroups(browser, url)
   await checkCommunity(browser, url)
   await checkHistory(browser, url)
