@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState, useMemo} from 'react'
-import {division} from './division.js'
+import {division,rankingLink} from './division.js'
 import divisions from './locales/divisions.js'
 import {Bot, UserRound, ChevronLeft, Check, Flag, MonitorSmartphone, Play, RotateCcw, Search, X} from 'lucide-react'
 import {Seconds} from './Clock.jsx'
@@ -55,12 +55,23 @@ export default function Dialog({kind, close, prepare, format, t, language, choic
   const [panel,setPanel]=useState(null)
   const [localBoard,setLocalBoard]=useState(historyProps.size)
   const [,refreshLocal]=useState(0)
-  const [group,setGroup]=useState(division)
+  const link=kind==='world' && rankingLink(location.hash)
+  const [group,setGroup]=useState(link?.group || division)
   const divisionText=divisions[language] || divisions.en
-  const [worldBoard,setWorldBoard]=useState(kind==='world' ? ranked || 10 : historyProps.size)
+  const [worldBoard,setWorldBoard]=useState(kind==='world' ? link?.size || ranked || 10 : historyProps.size)
   const labels=community[language] || community.en
   const page=panel || kind
   const previous=kind==='history'?(progress[language] || progress.en)[2]:kind==='round'?controls.round:t.help
+  // Ranking fragments contain no credentials. Keep invitation and challenge links intact.
+  useEffect(()=>{
+    if(page!=='world' || (location.hash && !rankingLink(location.hash))) return
+    const hash='#ranking='+group+'-'+worldBoard
+    const path=location.pathname+location.search
+    history.replaceState(history.state,'',path+hash)
+    return ()=>{
+      if(location.hash===hash) history.replaceState(history.state,'',path)
+    }
+  },[page,group,worldBoard])
   const last=useRef(null)
   useEffect(()=>{
     if(panel) ref.current.querySelector('#dialog-heading').focus({preventScroll:true})

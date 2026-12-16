@@ -51,7 +51,7 @@ export async function checkDivisions(browser,url) {
         const agents=endpoint.pathname.endsWith('_agents')
         requests.push({agents,...body})
         if(body.action!=='list' && !agents) errors.push('Human data modified')
-        if(body.action==='share') agent={number:14,rank:2,best:body.score,nickname:body.nickname,country:null}
+        if(body.action==='share') agent={number:14,rank:2,best:body.score,nickname:body.nickname,country:null,model:body.model,method:body.method}
         if(body.action==='remove') agent=null
         const first={number:1,best:agents?800:60000,rank:1,nickname:agents?'Orbit':'Cloud',country:null}
         const me=agents && body.device ? agent : null
@@ -96,14 +96,21 @@ export async function checkDivisions(browser,url) {
       assert.equal(await page.locator('.projected-rank').count(),1)
       assert.equal(await page.evaluate(()=>localStorage.getItem('multiply.v1.agent.world')),null)
       await action('open-entry').click()
-      await page.locator('.world-entry input').fill('Model')
+      await page.locator('.world-entry input').first().fill('Orbit2')
+      const model=page.locator('input[name=model]')
+      await model.fill('info@domain')
+      assert(await action('share-world').isDisabled())
+      await model.fill('Example 4.1 Mini')
+      const method=mobile?'computer':'code'
+      await page.locator('[data-method='+method+']').click()
       assert.equal(await page.locator('.world-entry select').count(),0)
       await shot('share')
       await action('share-world').click()
       await action('remove-world').waitFor()
       const device=requests.at(-1).device
       assert.match(device,/^agent:[0-9a-f]{64}$/)
-      assert.deepEqual(requests.at(-1),{agents:true,action:'share',board:10,device,nickname:'Model',score:110000})
+      assert.deepEqual(requests.at(-1),{agents:true,action:'share',board:10,device,nickname:'Orbit2',score:110000,model:'Example 4.1 Mini',method})
+      assert.match(await page.locator('.leaders [aria-current=true] .attribution').innerText(),/Example 4.1 Mini/)
       await shot('agent')
       await toggle('human').click()
       await loaded()
@@ -119,9 +126,24 @@ export async function checkDivisions(browser,url) {
         await page.locator('[data-world-board="'+board+'"]').click()
         await loaded()
         assert.deepEqual(requests.at(-1),{agents:true,action:'list',board,device})
+        assert.equal(new URL(page.url()).hash,'#ranking=agent-'+board)
       }
       assert.equal(await page.evaluate(()=>localStorage.getItem('multiply.v1.world')),humanKey)
       assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('multiply.v1.board')).times),fast.times)
+      const target=automated?'human':'agent'
+      await page.goto(url+'#ranking='+target+'-5')
+      await page.locator('[data-world-board="5"][aria-pressed=true]').waitFor()
+      await loaded()
+      assert.deepEqual(requests.at(-1),{agents:!automated,action:'list',board:5})
+      await page.reload()
+      await page.locator('[data-world-board="5"][aria-pressed=true]').waitFor()
+      await loaded()
+      assert.equal(await toggle(target).getAttribute('aria-pressed'),'true')
+      assert.equal(await page.locator('main').getAttribute('data-division'),automated?'agent':'human')
+      assert.equal(await action('open-entry').count(),0)
+      await page.keyboard.press('Escape')
+      await page.locator('dialog').waitFor({state:'hidden'})
+      assert.equal(new URL(page.url()).hash,'')
       assert.deepEqual(errors,[])
       console.log('Passed isolated divisions, floor, explicit publication and removal',width,locale,automated)
     } finally {await page.close()}

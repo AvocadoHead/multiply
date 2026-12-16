@@ -44,7 +44,8 @@ export function worldRequest(action,entry={},size=10,group=division) {
       if(localStorage.getItem(worldKey)!==device) throw new Error('Storage unavailable')
     }
   }
-  if(agent) return call('world_board_agents',{action,board:size,device,score,nickname})
+  if(agent) return call('world_board_agents',{action,board:size,device,score,nickname,
+    model:entry.model,method:entry.method})
   if(size===10) return call('world_board',{action,device,score,nickname,country:entry.country})
   return call('world_board_v2',{action,board:size,device,score,nickname})
 }

@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react'
-import {ArrowUpRight, Check, MessageCircle, RefreshCw, Trophy} from 'lucide-react'
+import agentLabels from './locales/agent.js'
+import {ArrowUpRight, CodeXml, Monitor, Check, MessageCircle, RefreshCw, Trophy} from 'lucide-react'
 import {roundText} from './locales/round-controls.js'
 import finish from './locales/finish.js'
 import {division,automated,eligible,minimumTime,rankingBest} from './division.js'
@@ -63,10 +64,14 @@ function countryNames(language) {
   return new Map(regions.map(code=>[code,names.of(code)]).sort((a,b)=>compare(a[1],b[1])))
 }
 
-function Identity({player,countries}) {
-  const {nickname,country,number}=player
+function Identity({player,countries,agentText}) {
+  const {nickname,country,number,model,method}=player
+  const mode=method==='code'?agentText?.[1]:method==='computer'?agentText?.[2]:null
   return <span className="player">
     <bdi>{nickname || 'Multiplyer'+(number??'…')}</bdi>
+    {agentText && (model || mode) && <small className="attribution">
+      {model && <bdi>{model}</bdi>}{model && mode && ' · '}{mode}
+    </small>}
     {country && <small>{countries.get(country)}</small>}
   </span>
 }
@@ -75,24 +80,34 @@ function Score({ms,format}) {
   return <bdi className="score" dir="ltr">{duration(ms,format)}<small>.{String(ms%1000).padStart(3,'0').replace(/\d/g,n=>format(Number(n)))}</small></bdi>
 }
 
-function Entry({best,me,countries,labels,format,busy,request,allowCountry,divisionName}) {
+function Entry({best,me,countries,labels,format,busy,request,allowCountry,divisionName,agentText}) {
   const [name,setName]=useState(me?.nickname||'')
   const [country,setCountry]=useState(me?.country||'')
+  const [modelName,setModelName]=useState(me?.model||'')
+  const [method,setMethod]=useState(me?.method||null)
+  const model=modelName.trim().normalize('NFC')
+  const invalidModel=model && (!/^[\p{L}\p{N}][\p{L}\p{N} ._+-]{0,39}$/u.test(model) || /(?:[0-9][ ._-]*){7}|www\./i.test(model))
   const nickname=name.trim().normalize('NFC')
   const invalid=nickname && (!/^[\p{L}\p{N}_-]{1,18}$/u.test(nickname) || /\d{5}|^(multiplyer|multiplier)\d+$/i.test(nickname))
   const entry={nickname:nickname||null,country:country||null,score:best}
-  const changed=!me || best<me.best || me.nickname!==entry.nickname || me.country!==entry.country
+  if(agentText) Object.assign(entry,{model:model||null,method})
+  const changed=!me || best<me.best || me.nickname!==entry.nickname || me.country!==entry.country ||
+    (agentText && ((me.model??null)!==entry.model || (me.method??null)!==method))
   return <form className="world-entry" onSubmit={event=>{
     event.preventDefault()
-    if(changed && !invalid && !busy) request('share',entry)
+    if(changed && !invalid && !invalidModel && !busy) request('share',entry)
   }}>
     <small><strong>{divisionName}</strong> · {labels[4]} {labels[19]}</small>
-    <div className="player-details">
+    <div className="player-details" data-agent={!!agentText}>
       <label>{labels[16]}
         <input dir="auto" autoComplete="off" spellCheck="false" value={name} maxLength={18}
           placeholder={me?'Multiplyer'+me.number:'Multiplyer…'} aria-invalid={!!invalid}
           onChange={event=>setName(event.target.value)}/>
       </label>
+      {agentText && <label>{agentText[0]}
+        <input name="model" dir="auto" autoComplete="off" spellCheck="false" value={modelName} maxLength={40}
+          aria-invalid={!!invalidModel} onChange={event=>setModelName(event.target.value)}/>
+      </label>}
       {allowCountry && <label>{labels[17]}
         <select value={country} onChange={event=>setCountry(event.target.value)}>
           <option value="">—</option>
@@ -100,12 +115,19 @@ function Entry({best,me,countries,labels,format,busy,request,allowCountry,divisi
         </select>
       </label>}
     </div>
+    {agentText && <div className="kinds agent-method" role="group" aria-label={agentText[3]}>
+      {['code','computer'].map((key,i)=><button key={key} data-method={key} type="button"
+        disabled={busy} aria-pressed={method===key} onClick={()=>setMethod(method===key?null:key)}>
+        {i?<Monitor size={16}/>:<CodeXml size={16}/>}{agentText[1+i]}
+      </button>)}
+    </div>}
+    {invalidModel && <small className="warning" role="alert">A–Z · 0–9 · . _ + –</small>}
     {invalid && <small className="warning" role="alert">A–Z · 0–9 · _ · –</small>}
     <div className="preview">
-      <Identity player={{...entry,number:me?.number}} countries={countries}/>
+      <Identity player={{...entry,number:me?.number}} {...{countries,agentText}}/>
       <Score ms={best} format={format}/>
     </div>
-    <button className="publish" data-action="share-world" disabled={busy || !!invalid || !changed}>
+    <button className="publish" data-action="share-world" disabled={busy || !!invalid || !!invalidModel || !changed}>
       {!changed && <Check size={18}/>}{!changed?labels[11]:me?labels[18]:labels[1]}
     </button>
   </form>
@@ -120,6 +142,7 @@ export function World({language,format,labels,score,size,group,divisionText}) {
   const own=group===division
   const human=group==='human'
   const divisionName=divisionText[human?0:1]
+  const agentText=human ? null : agentLabels[language] || agentLabels.en
   const [local]=useState(()=>own ? readHistory(size) : null)
   const countries=useMemo(()=>countryNames(language),[language])
   async function request(action,entry) {
@@ -147,6 +170,7 @@ export function World({language,format,labels,score,size,group,divisionText}) {
   return <div className="community world" aria-busy={busy}>
     {!editing && <div className="world-head">
       <span>{boardNote}
+        {agentText && <small className="qualifying-time">{agentText[3]}</small>}
         {human && (score==null || score>=minimum) && <small className="qualifying-time">{divisionText[2]} <bdi dir="ltr">{duration(minimum,format)}</bdi></small>}
       </span>
       <button className="tool" data-action="refresh-world" disabled={busy}
@@ -173,7 +197,7 @@ export function World({language,format,labels,score,size,group,divisionText}) {
         <span>{words[4]}</span><Score ms={best} format={format}/>
       </div>}
       {best && (editing ?
-        <Entry {...{best,me,countries,labels,format,busy,request,divisionName}} allowCountry={human && size===10}/> :
+        <Entry {...{best,me,countries,labels,format,busy,request,divisionName,agentText}} allowCountry={human && size===10}/> :
         <button className="publish" data-action="open-entry" disabled={busy} onClick={()=>setEditing(true)}>
           {me?labels[18]:labels[1]}<Score ms={best} format={format}/>
         </button>)}
@@ -183,7 +207,7 @@ export function World({language,format,labels,score,size,group,divisionText}) {
           {table.players.concat(me && !table.players.some(p=>p.number===me.number)?[me]:[]).map(player=>
             <li key={player.number} aria-current={me?.number===player.number?'true':undefined}>
               <bdi>{format(player.rank)}</bdi>
-              <Identity {...{player,countries}}/>
+              <Identity {...{player,countries,agentText}}/>
               <Score ms={player.best} format={format}/>
             </li>)}
         </ol>}

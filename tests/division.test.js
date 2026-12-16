@@ -2,11 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {locales} from '../src/i18n.js'
 import divisions from '../src/locales/divisions.js'
-import {eligible,minimumTime,rankingBest} from '../src/division.js'
+import agentLabels from '../src/locales/agent.js'
+import {rankingLink,eligible,minimumTime,rankingBest} from '../src/division.js'
 import {worldRequest} from '../src/online.js'
 
 test('division switch and minimum labels in all locales',()=>{
   for(const code of [...locales,'math']) {
+    assert.equal(agentLabels[code]?.length,4,code)
+    assert(agentLabels[code].every(label=>label.trim().length))
     assert.equal(divisions[code]?.length,3,code)
     assert.equal(new Set(divisions[code]).size,3,code)
     assert(divisions[code].every(label=>label.trim().length))
@@ -42,4 +45,12 @@ test('reject cross-division writes and ineligible submissions before requesting 
   assert.throws(()=>worldRequest('share',{score:60000},10,'agent'),/Read-only/)
   assert.throws(()=>worldRequest('remove',{},10,'agent'),/Read-only/)
   assert.throws(()=>worldRequest('share',{score:10999},10,'human'),/Ineligible/)
+})
+
+test('public standings links choose only a known division and a full board',()=>{
+  assert.deepEqual(rankingLink('#ranking=agent-10'),{group:'agent',size:10})
+  assert.deepEqual(rankingLink('#ranking=human-100'),{group:'human',size:100})
+  assert.equal(rankingLink('#ranking=agent-1'),null)
+  assert.equal(rankingLink('#ranking=other-10'),null)
+  assert.equal(rankingLink('#challenge=10000'),null)
 })

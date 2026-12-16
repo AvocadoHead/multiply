@@ -8,7 +8,7 @@ import {clearInk,cornerGrid,reverseExpansion} from './replay.js'
 import lensText from './locales/lens.js'
 import {currentChallenge} from './History.jsx'
 import {openingGroup} from './Groups.jsx'
-import {division,profile} from './division.js'
+import {division,profile,rankingLink} from './division.js'
 import divisions from './locales/divisions.js'
 import {countPractice} from './online.js'
 import {historySize,readHistory,recordFinish} from './history.js'
@@ -168,6 +168,9 @@ function App() {
         // A new invite may arrive while the previous group is still open.
         setGroupVisit(visit=>visit+1)
         open('groups')
+      } else if(rankingLink(location.hash)) {
+        setGroupVisit(visit=>visit+1)
+        open('world')
       }
     }
     window.addEventListener('hashchange',changed)
@@ -183,7 +186,8 @@ function App() {
   })
   const [automatic,setAutomatic] = useState(deviceLanguage)
   const [tilted,setTilted] = useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches && storage.get("tilt")!=="false")
-  const [dialog,setDialog] = useState(()=>division==='human' && openingGroup() ? 'groups' : target && game.times.length<pairCount ? 'challenge' : null)
+  const [dialog,setDialog] = useState(()=>division==='human' && openingGroup() ? 'groups' :
+    rankingLink(location.hash) ? 'world' : target && game.times.length<pairCount ? 'challenge' : null)
   const [look,setLook] = useState(()=>getLook(storage.get("theme")))
   const [lookOpen,setLookOpen]=useState(false)
   const [sound,setSound] = useState(()=>{

@@ -75,3 +75,10 @@ dialog:has(.round-comparison)[open] {animation:open-result .38s var(--ease) both
 .qualifying-time bdi {font-variant-numeric:tabular-nums}
 .division-link {display:inline-flex;align-items:center;gap:5px;min-height:44px;color:var(--signal);text-decoration:none}
 .player-details label:only-child {grid-column:1/-1}
+.player-details[data-agent=true] {grid-template-columns:repeat(2,minmax(0,1fr))}
+.agent-method {margin:12px 0 0}
+.agent-method button {font-size:14px;min-width:0;line-height:1.25}
+.agent-method svg {flex:none}
+.player .attribution {font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+
+dialog[data-view=world] #dialog-heading:focus {outline:none}

@@ -23,3 +23,9 @@ export function rankingBest(history,current,shared,size,group) {
     .filter(ms=>ms!=null).map(Math.round).filter(ms=>eligible(ms,size,group))
   return times.length ? Math.min(...times) : null
 }
+
+// A public link chooses only the displayed ranking, never the playing identity.
+export function rankingLink(hash) {
+  const match=/^#ranking=(human|agent)-(5|10|100)$/.exec(hash)
+  return match ? {group:match[1],size:Number(match[2])} : null
+}
