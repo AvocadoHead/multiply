@@ -1,3 +1,4 @@
+import {checkFinishFlow,checkCornerReturn} from './finish-flow.mjs'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
@@ -380,12 +381,12 @@ async function play(browser, url, width, height, locale, reduced = false) {
       await capture(page, `arabic-${width}`)
       await page.locator('[data-action=study]').tap()
       await page.locator('[data-action=restart]').tap()
-      await page.locator('.actions button:not(.primary)').tap()
+      await page.locator('.restart-ready button').last().tap()
       await page.locator('[data-action=study]').tap()
       await checkBoard(page, 2, filled)
-      await page.locator('[data-action="clock"]').tap()
-      await page.locator('.clock-panel .reset').tap()
-      await page.locator('.actions .primary').tap()
+      await page.locator('[data-action=restart]').tap()
+      await page.locator('[data-action=confirm-ready]').tap()
+      await page.locator('[data-action=start-ready]').tap()
       await checkBoard(page, 0, new Set())
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('multiply.v1.board')).elapsed<1000),true)
       if (width === 390) await checkHebrewInput(page)
@@ -419,6 +420,7 @@ async function play(browser, url, width, height, locale, reduced = false) {
       assert.equal(await result.getAttribute('datetime'),'PT'+total+'S')
       assert.equal(await page.locator('.celebrate').count(),0)
       await page.locator('.summary button.play-again').click()
+      await page.locator('[data-action=start-ready]').click()
       await page.locator(question).waitFor()
       await checkBoard(page, 0, new Set())
     }
@@ -439,6 +441,8 @@ try {
     url = `http://127.0.0.1:${server.httpServer.address().port}/`
   }
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined) })
+  await checkFinishFlow(browser,url)
+  await checkCornerReturn(browser,url)
   await checkAppearance(browser,url)
   await checkGroups(browser, url)
   await checkCommunity(browser, url)

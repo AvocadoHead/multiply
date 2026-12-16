@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {largeSide, newBoard, pairCount, total} from '../src/game.js'
+import {largeSide, newBoard, newPractice, pairCount, total} from '../src/game.js'
 import {readHistory, recordFinish, clearHistory} from '../src/history.js'
 
 const key = 'multiply.v1.history'
@@ -23,6 +23,7 @@ function device(t) {
     storage.removeItem = k => data.delete(k)
     clearHistory()
     clearHistory(largeSide)
+    clearHistory(5)
     if (original) Object.defineProperty(globalThis,'localStorage',original)
     else delete globalThis.localStorage
   })
@@ -166,4 +167,22 @@ test('the in-memory storage fallback also stays separate by table size', t => {
   assert.deepEqual(readHistory(largeSide),large)
   clearHistory(largeSide)
   assert.deepEqual(readHistory(largeSide),empty)
+})
+
+
+test('1–5 writes a separate 15-pair history and never mixes in other practice ranges', t=>{
+  device(t)
+  const game=newPractice(1,5,()=>.999999)
+  assert.equal(game.deck.length,15)
+  const small=recordFinish({...game,times:Array(15).fill(800)})
+  assert.equal(small.best,12000)
+  const classic=recordFinish(finished(800))
+  const upper=newPractice(6,10,()=>.999999)
+  recordFinish({...upper,times:Array(upper.deck.length).fill(800)})
+  assert.deepEqual(readHistory(5),small)
+  assert.deepEqual(readHistory(10),classic)
+  assert.deepEqual(readHistory(100),empty)
+  clearHistory(5)
+  assert.deepEqual(readHistory(5),empty)
+  assert.deepEqual(readHistory(10),classic)
 })

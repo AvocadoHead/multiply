@@ -45,7 +45,7 @@ export async function checkLevels(browser,url) {
       await results.locator('.result-head').waitFor()
       assert.deepEqual(await results.locator('.result-head span').allTextContents(),
         mobile ? ['פתרון','זמן'] : ['Solution','Time'])
-      assert.equal(await summary.locator('[data-action=compare-world]').count(),count===pairCount?1:0)
+      assert.equal(await summary.locator('[data-action=compare-world]').count(),1)
       assert.equal(await summary.locator('[data-pace=fastest] time').innerText(),'00:00.25')
       assert.equal(await summary.locator('[data-pace=slowest] time').innerText(),'01:39.99')
       assert.ok(await results.locator('.result-scroll').evaluate(el=>el.clientHeight>=32))

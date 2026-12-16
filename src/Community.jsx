@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react'
 import {ArrowUpRight, Check, MessageCircle, RefreshCw, Trophy} from 'lucide-react'
+import {roundText} from './locales/round-controls.js'
 import finish from './locales/finish.js'
 import {compareRound} from './results.js'
 import {readHistory} from './history.js'
@@ -73,7 +74,7 @@ function Score({ms,format}) {
   return <bdi className="score" dir="ltr">{duration(ms,format)}<small>.{String(ms%1000).padStart(3,'0').replace(/\d/g,n=>format(Number(n)))}</small></bdi>
 }
 
-function Entry({best,me,countries,labels,format,busy,request}) {
+function Entry({best,me,countries,labels,format,busy,request,allowCountry}) {
   const [name,setName]=useState(me?.nickname||'')
   const [country,setCountry]=useState(me?.country||'')
   const nickname=name.trim().normalize('NFC')
@@ -91,12 +92,12 @@ function Entry({best,me,countries,labels,format,busy,request}) {
           placeholder={me?'Multiplyer'+me.number:'Multiplyer…'} aria-invalid={!!invalid}
           onChange={event=>setName(event.target.value)}/>
       </label>
-      <label>{labels[17]}
+      {allowCountry && <label>{labels[17]}
         <select value={country} onChange={event=>setCountry(event.target.value)}>
           <option value="">—</option>
           {Array.from(countries,([code,label])=><option key={code} value={code}>{label}</option>)}
         </select>
-      </label>
+      </label>}
     </div>
     {invalid && <small className="warning" role="alert">A–Z · 0–9 · _ · –</small>}
     <div className="preview">
@@ -109,28 +110,31 @@ function Entry({best,me,countries,labels,format,busy,request}) {
   </form>
 }
 
-export function World({language,format,labels,score}) {
+export function World({language,format,labels,score,size=10}) {
   const [table,setTable]=useState(null)
   const [busy,setBusy]=useState(true)
   const [error,setError]=useState(false)
+  const [unavailable,setUnavailable]=useState(false)
   const [editing,setEditing]=useState(false)
-  const [local]=useState(()=>Math.round(readHistory().best))
+  const [local]=useState(()=>Math.round(readHistory(size).best))
   const countries=useMemo(()=>countryNames(language),[language])
   async function request(action,entry) {
     setBusy(true)
     setError(false)
     try {
-      const next=await worldRequest(action,entry)
+      const next=await worldRequest(action,entry,size)
       setTable(next)
       setEditing(false)
-    } catch {setError(true)}
+    } catch (error) {if(error.boardUnavailable) setUnavailable(true);else setError(true)}
     finally {setBusy(false)}
   }
   useEffect(()=>{request('list')},[])
   const me=table?.me
   const comparison=table && compareRound(score,table)
   const words=finish[language] || finish.en
-  const best=local>=11000 && local<1e9 ? Math.min(local,me?.best??Infinity) : me?.best
+  const minimum = size===5 ? 3000 : size===100 ? 1010000 : 11000
+  const controls=roundText(language)
+  const best=local>=minimum && local<1e9 ? Math.min(local,me?.best??Infinity) : me?.best
   return <div className="community world" aria-busy={busy}>
     <div className="world-head">
       <span>{labels[3]}</span>
@@ -146,6 +150,7 @@ export function World({language,format,labels,score}) {
     </div>}
     {score==null && busy && !table && <p role="status">…</p>}
     {error && <p role="alert">{labels[14]}</p>}
+    {unavailable && <p role="status">{controls.waiting}</p>}
     {table && <>
       {comparison?.gap && !editing && <p className="rank-gap">
         {words[5]} <bdi dir="ltr">−<Score ms={comparison.gap} format={format}/></bdi>
@@ -155,7 +160,7 @@ export function World({language,format,labels,score}) {
         <span>{words[4]}</span><Score ms={best} format={format}/>
       </div>}
       {best && (editing ?
-        <Entry {...{best,me,countries,labels,format,busy,request}}/> :
+        <Entry {...{best,me,countries,labels,format,busy,request}} allowCountry={size===10}/> :
         <button className="publish" data-action="open-entry" disabled={busy} onClick={()=>setEditing(true)}>
           {me?labels[18]:labels[1]}<Score ms={best} format={format}/>
         </button>)}
@@ -170,6 +175,7 @@ export function World({language,format,labels,score}) {
             </li>)}
         </ol>}
     </>}
+    {size!==10 && table && <small className="local-label">{controls.selfReported}</small>}
     <Privacy language={language}/>
   </div>
 }

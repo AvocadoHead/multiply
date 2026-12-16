@@ -11,19 +11,20 @@ async function call(name,body,token) {
   })
   if(!response.ok) {
     const error=new Error('Request failed: '+response.status)
+    if(name==='world_board_v2' && response.status===404) error.boardUnavailable=true
     if(response.status===400) {
       const reason=await response.json().catch(()=>null)
       error.unavailable=reason?.code==='P0001' && reason.message==='unavailable'
     }
     throw error
   }
-  if(name==='play_group' || name==='world_board') return response.json()
+  if(name==='play_group' || name==='world_board' || name==='world_board_v2') return response.json()
 }
 
 // This capability is created only on explicit publication. Never reuse the
 // group, analytics or Google identity, and keep access for later removal.
 const worldKey='multiply.v1.world'
-export function worldRequest(action,entry={}) {
+export function worldRequest(action,entry={},size=10) {
   let device
   try {device=localStorage.getItem(worldKey)} catch { /* browsing still works */ }
   if(!/^[a-f0-9]{64}$/.test(device)) {
@@ -34,7 +35,10 @@ export function worldRequest(action,entry={}) {
       if(localStorage.getItem(worldKey)!==device) throw new Error('Storage unavailable')
     }
   }
-  return call('world_board',{action,device,...entry})
+  if(size===10) return call('world_board',{action,device,...entry})
+  if(size!==5 && size!==100) throw new RangeError('Unsupported leaderboard')
+  const {score,nickname}=entry
+  return call('world_board_v2',{action,board:size,device,score,nickname})
 }
 
 export const sendFeedback=(category,message)=>call('send_feedback',{category,message})

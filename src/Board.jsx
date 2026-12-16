@@ -2,7 +2,7 @@ import React, {memo, useLayoutEffect, useRef, useState, useEffect} from 'react'
 import {useReveal} from './useReveal.js'
 import {keyOf, side, inRange} from './game.js'
 import LargeGrid from './LargeGrid.jsx'
-import {overview,pairFrame,frameTransform} from './camera.js'
+import {overview,pairFrame,frameTransform,classicCorner} from './camera.js'
 import {useExplore} from './useExplore.js'
 import './motion.css'
 
@@ -51,15 +51,27 @@ function useLens(surface, tilted, a, b, paused, steady) {
       })
     }
     const rest=()=>aim(homeX,homeY, a ? 4.5+homeY*5.4 : 4.5)
+    let queued,frame
     const move=event=>{
       if(steady || reduced.matches || sheet.hasAttribute('data-paused')) return
       if(event.pointerType==='touch' && (!event.buttons || sheet.classList.contains('study'))) return
-      const rect=sheet.getBoundingClientRect()
-      const x=bound(2*(event.clientX-rect.left)/rect.width-1)
-      const y=bound(2*(event.clientY-rect.top)/rect.height-1)
-      aim(x,y,(y+1)*5.5-.5)
+      queued={x:event.clientX,y:event.clientY}
+      if(frame!=null) return
+      frame=requestAnimationFrame(()=>{
+        frame=null
+        if(sheet.hasAttribute('data-paused') || reduced.matches) return
+        const rect=sheet.getBoundingClientRect()
+        const x=bound(2*(queued.x-rect.left)/rect.width-1)
+        const y=bound(2*(queued.y-rect.top)/rect.height-1)
+        aim(x,y,(y+1)*5.5-.5)
+      })
     }
-    const release=event=>{if(event.pointerType!=='mouse') rest()}
+    const stopMove=()=>{
+      cancelAnimationFrame(frame)
+      frame=null
+      rest()
+    }
+    const release=event=>{if(event.pointerType!=='mouse') stopMove()}
     const change=()=>{if(reduced.matches) reset();else rest()}
     change()
     const controller=new AbortController()
@@ -68,11 +80,11 @@ function useLens(surface, tilted, a, b, paused, steady) {
     const options={passive:true,signal:controller.signal}
     sheet.addEventListener('pointermove',move,options)
     sheet.addEventListener('pointerdown',move,options)
-    sheet.addEventListener('pointerleave',rest,options)
-    sheet.addEventListener('pointercancel',rest,options)
+    sheet.addEventListener('pointerleave',stopMove,options)
+    sheet.addEventListener('pointercancel',stopMove,options)
     sheet.addEventListener('pointerup',release,options)
     reduced.addEventListener('change',change,options)
-    return ()=>{controller.abort();observer.disconnect()}
+    return ()=>{cancelAnimationFrame(frame);controller.abort();observer.disconnect()}
   },[surface,tilted,a,b,steady])
 }
 
@@ -124,7 +136,7 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
 })
 
 const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, tilted, paused=false, celebrate=false,
-  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, ripple, setRipple, hint}) {
+  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, ripple, setRipple, hint, waiting=false, returning=false}) {
   const surface = useRef(null)
   const [tracked,setTracked]=useState(null)
   const [afterglow,setAfterglow]=useState(false)
@@ -140,7 +152,7 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const [a,b] = study && cell ? [cell.row,cell.col] : (!study && pair) || []
   const fresh=study ? null : solvedPair
   const freshKey=fresh && keyOf(...fresh)
-  const finished=!study && !pair
+  const finished=!study && !pair && !waiting
 
   const tracking=following && !study && pair && tracked===game
   const auto=tracking ? pairFrame(pair,size) : overview
@@ -148,7 +160,7 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const [controls,hand]=useExplore({surface,study,wave,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause:pause,
     enabled:!finished,size})
   const reveal=study || afterglow
-  const view=manual ? hand : auto
+  const view=returning && large ? classicCorner(size) : manual ? hand : auto
   // Let the whole sheet come back into view before the next close-up.
   // A wide pair or a fast answer may have left the camera at full size.
   const priorScale=useRef(1)
@@ -164,10 +176,10 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const aperture={'--lens':21/zoom+'cqw','--edge-width':13/zoom+'cqw',...(ripple && {'--reach':reach*100+'cqw'})}
   useLens(surface,projected,rapid || study ? null : a,rapid || study ? null : b,paused,rapid || study)
   const boardClass = ['paper-stack', projected && 'tilted', finished && 'finished', finished && celebrate && 'celebrate',
-    study && 'study', manual && 'inspecting', large && 'large', expansion && 'unfolding']
+    study && 'study', manual && 'inspecting', large && 'large', expansion && 'unfolding', returning && large && 'returning']
   return <div className="viewfinder"><div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}
     data-zoom={zoom} data-reveal={study} data-open={!!ripple} style={aperture} aria-label={study ? title+' · '+hint : undefined}>
-    <div className="board-camera" data-aim={!manual && tracking ? pair.join('-') : undefined}
+    <div className="board-camera" data-aim={!returning && !manual && tracking ? pair.join('-') : undefined}
       data-scale={view.scale} style={framing}>
       {expansion && <div className="origin" aria-hidden="true"><Grid game={expansion} format={format}/></div>}
       {!large && <div className="stock-plane" aria-hidden="true"><span/></div>}

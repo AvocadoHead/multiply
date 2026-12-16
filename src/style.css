@@ -592,7 +592,7 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
   font-variant-numeric:tabular-nums
 }
 .summary>* {min-width:0;animation:open-result .84s cubic-bezier(.25,.58,.23,1) both}
-.summary .highlights {animation-delay:.1s}
+.summary .round-highlights {animation-delay:.1s}
 .summary .results {animation-delay:.18s}
 @keyframes open-result {from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
 .finish-time,.next-steps,.highlights>div>div {display:flex;align-items:center;justify-content:center;gap:8px}
@@ -731,3 +731,44 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
 [data-look=silver] .theme-swatch {background:linear-gradient(140deg,#f6faff,#8da9c6)}
 .appearance-tilt {width:100%;margin-top:8px;border-top:1px solid var(--hair)}
 .appearance-tilt[aria-pressed=true] {color:var(--signal)}
+
+/* Start and results controls stay in the same place as the clock. */
+.clock-restart {color:var(--signal)}
+.classic-return {font-size:12px;color:var(--signal);white-space:nowrap}
+.pause-title {width:5.5em;text-align:start}
+.clock-panel {border-radius:16px}
+.clock-panel .level {border-bottom:0}
+.ready-mode .board-window {opacity:.64}
+.race-ready {
+  grid-area:1/1;z-index:1;display:grid;justify-items:center;gap:8px;
+  width:min(100% - 28px,316px);text-align:center;border:1px solid var(--hair);
+  border-radius:20px;background:var(--stock);padding:14px;color:var(--quiet);
+}
+.race-ready p {font-size:16px}
+.race-ready .primary,.restart-ready .primary {
+  min-height:48px;min-width:128px;background:var(--signal);color:var(--stock);
+  border-radius:24px;font-weight:650
+}
+.restart-ready {display:grid;justify-items:stretch;gap:8px}
+.restart-ready button {min-height:44px}
+.restart-ready p {color:var(--quiet);text-wrap:pretty}
+dialog:is([data-view=round],[data-view=history],[data-view=world],[data-view=restart]) {border-radius:20px;width:min(474px,94vw)}
+.round-report {display:grid;gap:12px;min-height:0}
+.report-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.report-metrics>div {display:grid;gap:3px;padding:9px;border:1px solid var(--hair);border-radius:12px}
+.report-metrics span {font-size:13px;color:var(--quiet)}
+.round-report .result-scroll {height:min(30svh,210px);min-height:58px;border-radius:8px;background:var(--mist)}
+.summary .total-time {min-height:44px;border-radius:10px;padding-inline:5px}
+.summary .total-time:hover,.summary .round-highlights:hover {background:var(--mist)}
+.round-highlights {position:relative;display:block;text-align:center;border-radius:10px;min-width:0;width:100%}
+.round-highlights>button {position:absolute;inset:0;width:100%;min-height:44px;border-radius:inherit}
+.round-highlights>button svg {position:absolute;inset-inline-end:5px;inset-block-start:5px;opacity:.6;width:14px;height:14px}
+.round-highlights>button:focus-visible {outline:2px solid var(--signal)}
+.summary .level-surprise {color:var(--quiet);font-weight:480}
+.rank-switch {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;background:var(--mist);border-radius:12px}
+.rank-switch button {min-width:0;min-height:44px;border-radius:9px;border:1px solid transparent}
+.rank-switch button[aria-pressed=true] {border-color:var(--hair);color:var(--signal);background:var(--stock)}
+@media(max-width:550px) {
+  .masthead :is([data-action=study],[data-action=restart],[data-action=clock],[data-action=return-classic]) {min-width:44px;padding-inline:0}
+  .summary .total-time {padding-inline:0}
+}
