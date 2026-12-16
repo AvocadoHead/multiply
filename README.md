@@ -4,6 +4,8 @@
 
 Fill a 10 × 10 multiplication table in 55 turns, then unlock the optional 100 × 100 board. Type the product and press **Enter**, use the keypad, or choose **Aa** to write a number in words. Tap the microphone to speak a single answer or choose **Hands-free answers** to keep playing by voice.
 
+Tap the title at the top of the game to choose **Pairs** (55 questions) or **Both orders** (100 questions). You can also use the range picker while paused. Both orders gives each square its own turn. For example, answering 7 × 4 fills one square and leaves 4 × 7 for another turn. Diagonal squares appear once. This practice mode has its own saved progress and keeps the 55-question rankings, challenges and large-board unlock separate.
+
 ## From a blank grid to a playable board
 
 1. **Start with symmetry.** Solving 6 × 7 also fills 7 × 6. The 45 pairs off the diagonal fill two cells each. Ten squares on the diagonal fill one each. A shuffle of unordered pairs avoids repeats. Two different pairs with the same product remain separate.

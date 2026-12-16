@@ -1,10 +1,10 @@
 export const overview = {scale:1,x:0,y:0}
 
-// Measure the two mirrored cells as one subject. Ease the anchor toward
-// the centre as the zoom approaches 1, so a wide pair keeps the whole grid.
-export function pairFrame([a,b], size) {
-  const middle=(a+b-size)/(2*(size+1))
-  const span=(Math.abs(a-b)+1)/(size+1)
+// In ordered practice the only target is row a, column b. Otherwise
+// measure the two mirrored cells as one subject, keeping both in frame.
+export function pairFrame([a,b], size, ordered=false) {
+  const middle=(a+b)/2
+  const span=(ordered ? 1 : Math.abs(a-b)+1)/(size+1)
   const large=size>10
   const padding=large ? .035 : .075
   const cap=large ? 9 : 2.08
@@ -14,9 +14,12 @@ export function pairFrame([a,b], size) {
   // The small board tilts toward its lower-left corner. Leave extra room
   // for the perspective and the hand-controlled wobble at both ends.
   const half=(.5-padding)-span*scale/2
-  const residual=Math.min(Math.max(0,half),Math.abs(middle)*(large ? .68 : .4))
-  const shift=Math.sign(middle)*residual-middle*scale
-  return {scale,x:shift,y:-shift}
+  const shift=n=>{
+    const offset=(n-size/2)/(size+1)
+    const residual=Math.min(Math.max(0,half),Math.abs(offset)*(large ? .68 : .4))
+    return Math.sign(offset)*residual-offset*scale
+  }
+  return {scale,x:shift(ordered ? b : middle),y:-shift(ordered ? a : middle)}
 }
 
 export function frameTransform({scale,x,y}) {

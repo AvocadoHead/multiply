@@ -30,7 +30,7 @@ import toolNames from "./locales/tools.js"
 import voiceNames from './locales/voice.js'
 import {parseAnswer} from './words.js'
 import {useVoice} from './useVoice.js'
-import {digits, newBoard, newPractice, expandBoard, practiceRanges, pairCount as classicCount, boardSide, side, largeSide, restoreBoard, solve, total} from './game.js'
+import {digits, newBoard, newPractice, newOrdered, expandBoard, practiceRanges, pairCount as classicCount, boardSide, side, largeSide, restoreBoard, solve, total} from './game.js'
 import {locales, detect, displayName, isRtl, getText, numberPrinter} from './i18n.js'
 import './style.css'
 
@@ -39,7 +39,8 @@ const storage = {
   set(key,value) { try {localStorage.setItem(profile+key,value)} catch { /* Private browsing */ } }
 }
 
-const levelOf=game=>game.range?.join('-') || (boardSide(game)===largeSide ? '1-100' : '1-10')
+const levelOf=game=>game.ordered ? 'ordered' : game.range?.join('-') || (boardSide(game)===largeSide ? '1-100' : '1-10')
+const startPractice=level=>level==='ordered' ? newOrdered() : newPractice(...level.split('-').map(Number))
 const boardKey=level=>level==='1-100'?'board100':level==='1-10'?'board':'board.'+level
 function storedBoard(level) {
   const saved=restoreBoard(storage.get(boardKey(level)))
@@ -56,7 +57,7 @@ function initialState() {
   if(level==='100' && unlocked) {
     const existing=storedBoard('1-100')
     game=corner && storage.get('largeFresh')!=='true' ? expandBoard(corner,existing) : existing
-  } else if(practiceRanges.includes(level)) game=storedBoard(level)
+  } else if(level==='ordered' || practiceRanges.includes(level)) game=storedBoard(level)
   return {game:game || classic || newBoard(),unlocked,corner}
 }
 function deviceLanguage() {
@@ -211,7 +212,7 @@ function App() {
   useLayoutEffect(()=>{
     storage.set('ready',ready ? levelOf(game) : '')
     if(ready && !dialog) readyButton.current?.focus({preventScroll:true})
-  },[ready,dialog,ranked])
+  },[ready,dialog,ranked,game.ordered])
   const [previewPending,setPreviewPending]=useState(false)
   useEffect(()=>{
     const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -434,14 +435,15 @@ function App() {
     sessions.current[levelOf(game)]={game:{...game,elapsed:readTime()},answer,words}
     const saved=sessions.current[level]
     const next=level==='1-100' ? showcase || nextLarge() :
-      saved?.game || storedBoard(level) || newPractice(...level.split('-').map(Number))
+      saved?.game || storedBoard(level) || startPractice(level)
     const sameQuestion=saved && saved.game.deck[saved.game.times.length]===next.deck[next.times.length]
     if(target) dismissTarget()
     storage.set('level',level==='1-100'?'100':level==='1-10'?'10':level)
     resetPlay()
-    if(!stayPaused && won(game) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if(!stayPaused && level==='1-100' && won(game) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setExpansion(showcase ? expansion : game)
     }
+    if(ready && !stayPaused && !next.times.length && !next.elapsed) setReady(true)
     setStudy(stayPaused)
     setGame(next)
     setStats(readHistory(historySize(next)))
@@ -510,7 +512,7 @@ function App() {
       sessions.current[current]={game:{...game,elapsed:readTime()},answer,words}
     }
     const level=same ? current : '1-10'
-    const next=level==='1-100' ? newBoard(Math.random,largeSide) : newPractice(...level.split('-').map(Number))
+    const next=level==='1-100' ? newBoard(Math.random,largeSide) : startPractice(level)
     // Keep the unlocked expansion and any separate large session intact.
     if(level==='1-100') storage.set('largeFresh','true')
     delete sessions.current[level]
@@ -648,7 +650,12 @@ function App() {
     <main data-division={division} data-size={boardSize} className={mode} data-returning={returning ? true : undefined} data-replay={replaying ? erasing ? 'erase' : 'return' : undefined}>
       <header className="masthead" inert={!!returning}>
         <div className="identity">
-          <h1 className={heading.length>14?'long':''}>{heading}</h1>
+          <h1 className={heading.length>14?'long':''}>
+            <button type="button" data-action="practice" title={lens[2]} aria-haspopup="dialog"
+              aria-label={heading+' · '+lens[2]} onClick={()=>open('practice')}>
+              <span>{heading}</span><ChevronDown size={16} aria-hidden="true"/>
+            </button>
+          </h1>
           <button className={'count-button'+(target?' challenge':'')} data-action="history"
             title={target?progress[7]:progress[2]} aria-haspopup="dialog" onClick={()=>open('history')}
             aria-label={zen[3]+' · '+progress[2]+' · '+t.pairs+' '+format(count)+' / '+format(pairCount)}>
@@ -681,14 +688,14 @@ function App() {
         </div>
         <div className="console" inert={!!returning}>
           <div id="practice-menu" inert={!study}>
-            <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}} range={game.range}/>
+            <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}} range={game.range} ordered={game.ordered} language={language}/>
           </div>
           {ready ? <section className="race-ready" aria-label={controls.ready}>
-            <p><bdi dir="ltr">{levelOf(game).replace('-','–')}</bdi> · {controls.ready}</p>
+            <p><bdi dir="ltr">{game.ordered ? format(1)+'–'+format(10)+' · '+format(100) : levelOf(game).replace('-','–')}</bdi> · {controls.ready}</p>
             <button className="primary" data-action="start-ready" ref={readyButton} onClick={startReady}><Play size={18}/>{controls.start}</button>
             <small>{controls.readyHint}</small>
           </section> : complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,stats,target,otherLabel,progress,lens,zen,ranked}}
-            prepare={()=>replay()}
+            prepare={()=>replay(!!game.ordered)}
             advance={()=>large ? returnToClassic(()=>choose('1-10',false)) : choose(game.range?'1-10':'1-100',false)} showRound={()=>open('round')}
             showHistory={()=>open('history')} showWorld={()=>open('world')}/> :
           <div className="answers" inert={study}>
@@ -746,6 +753,10 @@ function App() {
     </main>
     {dialog && <Dialog key={groupVisit} {...{t,language,choice,automatic,select,format,voiceCopy,copy,controls,lens,game,stats}}
       historyProps={{stats,setStats,size:ranked || side,target,dismissTarget,openGroups:()=>open('groups')}}
+      level={levelOf(game)} unlocked={unlocked} selectMode={level=>{
+        if(level===levelOf(game)) return closeDialog()
+        choose(level,study)
+      }}
       prepare={replay}
       ranked={ranked} sameLevel={levelOf(game)!=='1-10'}
       score={complete && ranked ? Math.round(accumulated) : null} settings={voice.settings} error={micError}

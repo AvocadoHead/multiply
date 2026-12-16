@@ -737,6 +737,31 @@ main[data-size="100"] .progress {letter-spacing:-.04em}
 .appearance-tilt {width:100%;margin-top:8px;border-top:1px solid var(--hair)}
 .appearance-tilt[aria-pressed=true] {color:var(--signal)}
 
+/* The title opens practice options without moving the clock or answer area. */
+.identity h1 {min-width:0}
+.identity h1 button {gap:4px;min-height:44px;max-width:100%;border-radius:7px;text-align:start}
+.identity h1 button span {min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.identity h1 button svg {color:var(--signal);stroke-width:2}
+@media(max-width:550px) {
+  .identity h1 button {min-height:26px;display:flex;gap:1px}
+  .identity .count-button {min-height:24px}
+}
+dialog[data-view=practice] {max-width:94vw;width:410px}
+.practice-choices {display:grid;gap:10px;overflow:auto;padding:2px;font-variant-numeric:tabular-nums}
+.practice-choices button {
+  border-radius:12px;min-width:0;min-height:46px;padding:6px 2px;
+  border:1px solid var(--hair);transition:color .2s,background .2s
+}
+.practice-choices button[aria-pressed=true] {border-color:var(--signal);color:var(--signal);background:var(--mist)}
+.practice-choices button:focus-visible {outline:2px solid var(--signal);outline-offset:1px}
+.practice-choices p {font-size:14px;color:var(--quiet);text-align:center;text-wrap:balance;margin:0 6px 8px}
+.practice-choices bdi {white-space:nowrap}
+.practice-choices small {display:block;margin-top:4px;color:var(--quiet);font-size:13px}
+.order-choices,.range-choices,.table-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.order-choices button {font-weight:600;min-height:72px;gap:4px;text-wrap:balance}
+.table-choices {grid-template-columns:repeat(5,minmax(0,1fr));font-size:14px}
+@media(max-width:360px){.table-choices {gap:3px;font-size:12px}.order-choices svg {display:none}}
+
 /* Start and results controls stay in the same place as the clock. */
 .clock-restart {color:var(--signal)}
 .classic-return {font-size:12px;color:var(--signal);white-space:nowrap}

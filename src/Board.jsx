@@ -1,6 +1,6 @@
 import React, {memo, useLayoutEffect, useRef, useState, useEffect} from 'react'
 import {useReveal} from './useReveal.js'
-import {keyOf, side, inRange} from './game.js'
+import {cellKey, side, inRange} from './game.js'
 import LargeGrid from './LargeGrid.jsx'
 import {overview,pairFrame,frameTransform,classicCorner} from './camera.js'
 import {useExplore} from './useExplore.js'
@@ -12,7 +12,7 @@ const bound = value => Math.max(-1, Math.min(1, value))
 
 // The surface responds to a pointer or a swipe, then settles over the new pair.
 // Use one focal band for the ink and keep the factors and current answer sharp.
-function useLens(surface, tilted, a, b, paused, steady) {
+function useLens(surface, tilted, a, b, paused, steady, ordered) {
   useLayoutEffect(()=>{
     const sheet=surface.current
     const sync=()=>sheet.toggleAttribute('data-paused',paused || document.hidden)
@@ -34,8 +34,9 @@ function useLens(surface, tilted, a, b, paused, steady) {
     }
     if(!tilted) {reset();return}
     const center = a ? (a+b)/2 : 5.5
-    const homeX = (center-5.5)/15
-    const homeY = (5.5-center)/12
+    const homeX = ((ordered && b ? b : center)-5.5)/15
+    const homeY = (5.5-(ordered && a ? a : center))/12
+    const spread = a && !ordered ? Math.abs(a-b)*.35 : 0
     function aim(x, y, focus) {
       // Both angles stay positive, so the lower-left origin remains closest.
       const pitch=15 - y*3.6
@@ -45,7 +46,7 @@ function useLens(surface, tilted, a, b, paused, steady) {
       sheet.style.setProperty('--pose',`translate(-.1%,-1.2%) perspective(${width*2.65}px) rotateZ(${roll}deg) rotateX(${pitch}deg) rotateY(${yaw}deg) scale(var(--board-scale,.956))`)
       sheet.style.setProperty('--plane-shift',((focus-5)*width/11)+'px')
       lines.forEach((line,index)=>{
-        const distance=Math.max(0,Math.abs(index-focus)-1.35-(a ? Math.abs(a-b)*.35 : 0))
+        const distance=Math.max(0,Math.abs(index-focus)-1.35-spread)
         const amount = Math.min(1.05, .05*distance**1.87) * Math.min(1,width/570)
         line.style.setProperty('--softness',amount.toFixed(2)+'px')
       })
@@ -85,10 +86,10 @@ function useLens(surface, tilted, a, b, paused, steady) {
     sheet.addEventListener('pointerup',release,options)
     reduced.addEventListener('change',change,options)
     return ()=>{cancelAnimationFrame(frame);controller.abort();observer.disconnect()}
-  },[surface,tilted,a,b,steady])
+  },[surface,tilted,a,b,steady,ordered])
 }
 
-// A quiet visual multiplication: every dot is visible inside the mirror cell.
+// Show the array on the target itself if there is no mirror cell.
 function DotArray({a,b}) {
   const dots=[]
   const grouped=n=>n+(n>5 ? .42 : 0)
@@ -100,16 +101,17 @@ function DotArray({a,b}) {
 
 // The grid only needs to repaint when the square under inspection changes.
 const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,reveal}) {
-  const solved = new Set(game.deck.slice(0,game.times.length).map(p=>keyOf(...p)))
+  const solved = new Set(game.deck.slice(0,game.times.length).map(p=>cellKey(game,...p)))
   const heading = (n,selected) => <span className={selected ? 'selected' : ''}>{format(n)}</span>
   return <table aria-label={title} dir="ltr">
     <tbody>{rows.map(r=><tr key={r}>
       <th scope="row">{heading(r,a === r)}</th>
       {range.map(c=>{
-        const filled = solved.has(keyOf(r,c))
+        const key = cellKey(game,r,c)
+        const filled = solved.has(key)
         const active=inRange([r,c],game.range)
         const primary = a===r && b===c
-        const mirror = b===r && a===c
+        const mirror = !game.ordered && b===r && a===c
         const selected = study && primary
         const classes = [
           selected ? 'inspected':'',
@@ -117,7 +119,7 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
           r===a && c<=b ? 'across':'',
           c===b && r<=a ? 'up':'',
           primary && !study ? 'target' : mirror && !primary ? 'mirror' : '',
-          freshKey===keyOf(r,c) ? 'fresh':''
+          freshKey===key ? 'fresh':''
         ].join(' ')
         const wave = celebrate ? {'--delay':Math.round(Math.hypot(r-1,c-1)*92)+'ms'} : undefined
         return <td key={c} data-row={r} data-col={c} className={classes} data-filled={filled}
@@ -125,7 +127,7 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
           {filled ? <span className="product">{format(r*c)}</span> :
             !study && primary ? <span className="mystery">?</span> :
             reveal && (study || !mirror) && <span className="peek" aria-hidden="true" style={{'--col':c,'--top':side-r}}>{format(r*c)}</span>}
-          {!study && !filled && mirror && <DotArray a={a} b={b}/>}
+          {!study && !filled && (game.ordered ? primary : mirror) && <DotArray a={a} b={b}/>}
         </td>
       })}
     </tr>)}</tbody>
@@ -151,11 +153,11 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const projected=tilted && !large && !(celebrate && !study && !game.range)
   const [a,b] = study && cell ? [cell.row,cell.col] : (!study && pair) || []
   const fresh=study ? null : solvedPair
-  const freshKey=fresh && keyOf(...fresh)
+  const freshKey=fresh && cellKey(game,...fresh)
   const finished=!study && !pair && !waiting
 
   const tracking=following && !study && pair && tracked===game
-  const auto=tracking ? pairFrame(pair,size) : overview
+  const auto=tracking ? pairFrame(pair,size,game.ordered) : overview
   const {wave,pause}=useReveal({surface,study,size,cell,zoom,ripple,setRipple,onInspect,onPause})
   const [controls,hand]=useExplore({surface,study,wave,zoom,onZoom,paused,onInspect,cell,auto,zoomBy,onPause:pause,
     enabled:!finished,size})
@@ -174,7 +176,7 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
   const framing={'--travel':frameTransform(view)}
   const reach=ripple ? Math.hypot(Math.max(ripple.x,size+1-ripple.x),Math.max(ripple.y,size+1-ripple.y))/(size+1) : 0
   const aperture={'--lens':21/zoom+'cqw','--edge-width':13/zoom+'cqw',...(ripple && {'--reach':reach*100+'cqw'})}
-  useLens(surface,projected,rapid || study ? null : a,rapid || study ? null : b,paused,rapid || study)
+  useLens(surface,projected,rapid || study ? null : a,rapid || study ? null : b,paused,rapid || study,game.ordered)
   const boardClass = ['paper-stack', projected && 'tilted', finished && 'finished', finished && celebrate && 'celebrate',
     study && 'study', manual && 'inspecting', large && 'large', expansion && 'unfolding', returning && large && 'returning']
   return <div className="viewfinder"><div ref={surface} className={boardClass.filter(Boolean).join(' ')} {...controls}

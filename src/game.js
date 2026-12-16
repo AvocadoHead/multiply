@@ -4,7 +4,9 @@ export const practiceRanges=['1-10','1-5','6-10',...Array.from({length:side},(_,
 const pairs = n => n * (n + 1) / 2
 export const pairCount = pairs(side)
 const largePairCount = pairs(largeSide)
-export const keyOf = (a, b) => Math.min(a,b) * (largeSide + 1) + Math.max(a,b)
+const coordinate = (row,col) => row * (largeSide + 1) + col
+export const keyOf = (a,b) => coordinate(Math.min(a,b),Math.max(a,b))
+export const cellKey = (game,row,col) => game.ordered ? coordinate(row,col) : keyOf(row,col)
 
 const validRange = range => Array.isArray(range) && range.length === 2 &&
   Number.isInteger(range[0]) && Number.isInteger(range[1]) &&
@@ -27,6 +29,9 @@ export function inRange(pair, range) {
 export function boardSide(game) {
   if (!Array.isArray(game?.deck)) return null
   const {deck:{length},range} = game
+  if (game.ordered !== undefined) {
+    return game.ordered === true && validRange(range) && !excluded(range) && length === side ** 2 ? side : null
+  }
   if (range !== undefined) {
     if (!validRange(range) || !excluded(range)) return null
     const expected = smallSquare(range) ? pairs(5) : pairCount - pairs(excluded(range))
@@ -42,17 +47,35 @@ export function boardArea(game) {
   return smallSquare(game.range) ? 5 ** 2 : size ** 2 - excluded(game.range) ** 2
 }
 
+export function filledCells({deck,times,ordered}) {
+  if (ordered) return times.length
+  return deck.slice(0,times.length).reduce((n,[a,b])=>n+(a===b ? 1 : 2),0)
+}
+
+function shuffle(deck, random) {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[deck[i], deck[j]] = [deck[j], deck[i]]
+  }
+  return { deck, times: [], elapsed: 0 }
+}
+
 export function newBoard(random = Math.random, size = side) {
   if (size !== side && size !== largeSide) throw new RangeError('Unknown board size')
   const deck = []
   for (let a = 1; a <= size; a++) {
     for (let b = a; b <= size; b++) deck.push(random() < .5 ? [a,b] : [b,a])
   }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[deck[i], deck[j]] = [deck[j], deck[i]]
+  return shuffle(deck,random)
+}
+
+// Keep both orders of each product as independent questions, one per cell.
+export function newOrdered(random = Math.random) {
+  const deck = []
+  for (let row=1; row<=side; row++) {
+    for (let col=1; col<=side; col++) deck.push([row,col])
   }
-  return { deck, times: [], elapsed: 0 }
+  return {...shuffle(deck,random),ordered:true,range:[1,side]}
 }
 
 export function newPractice(low, high, random = Math.random) {
@@ -77,7 +100,7 @@ function validBoard(game, legacy = false) {
   for (const pair of deck) {
     if (!Array.isArray(pair) || pair.length !== 2 || !factor(pair[0]) || !factor(pair[1]) ||
         !accepts(pair,range)) return false
-    seen.add(keyOf(...pair))
+    seen.add(cellKey(game,...pair))
   }
   return seen.size === deck.length && Array.isArray(times) && times.length <= deck.length &&
     Array.from(times).every(validTime) && validTime(elapsed) && validTime(total(times) + elapsed)
@@ -89,9 +112,10 @@ export function restoreBoard(raw) {
     const {deck,times,elapsed,range} = game
     // Old 1–5 saves included every pair touching a low factor. Validate
     // all forty entries and their times before dropping any mixed pairs.
-    const legacy = validRange(range) && smallSquare(range) && Array.isArray(deck) &&
+    const legacy = game.ordered === undefined && validRange(range) && smallSquare(range) && Array.isArray(deck) &&
       deck.length === pairCount - pairs(excluded(range))
     if (!validBoard(game,legacy)) return null
+    if (game.ordered) return {deck,times,elapsed,range,ordered:true}
     if (!range) return {deck,times,elapsed}
     if (legacy) {
       const keep = pair => inRange(pair,range)

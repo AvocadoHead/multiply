@@ -1,4 +1,5 @@
 import React from 'react'
+import {labelFor,pairLabels} from './PracticeMenu.jsx'
 import {practiceRanges as ranges} from './game.js'
 import {ArrowLeftRight, ChevronDown, CircleHelp, Play} from 'lucide-react'
 
@@ -11,25 +12,22 @@ function Factor({size,value,format,label,change}) {
   </label>
 }
 
-const labelFor=(value,format)=>{
-  const [a,b]=value.split('-').map(Number)
-  if(a===b) return format(a)+' × …'
-  const interval=format(a)+'–'+format(b)
-  return value==='1-5' ? interval+' × '+interval : value==='6-10' ? interval+' × '+format(1)+'–'+format(10) : interval
-}
-
-export default function StudyTools({labels,format,cell,inspect,size,range,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}) {
-  const value=size===100?'1-100':range?.join('-')||'1-10'
+export default function StudyTools({ordered,language,labels,format,cell,inspect,size,range,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}) {
+  const options=['1-10','ordered',...ranges.slice(1)]
+  if(unlocked) options.push('1-100')
+  const names=pairLabels(language,format)
+  const value=ordered?'ordered':size===100?'1-100':range?.join('-')||'1-10'
   return <section className="study-tools" aria-label={labels[0]}>
     <div className="practice-settings">
       <label className="range-picker" title={lens[2]}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="16" height="16" stroke="currentColor" opacity=".4" rx="1"/>
-          <path fill="currentColor" opacity=".8" d={value==='6-10'?'M2 2H18V18H10V10H2Z':value==='1-5'?'M2 10H10V18H2Z':range?'M2 9H18V12H2ZM8 2H11V18H8Z':'M2 2H18V18H2Z'}/>
+          <path fill="currentColor" opacity=".8" d={value==='6-10'?'M2 2H18V18H10V10H2Z':value==='1-5'?'M2 10H10V18H2Z':range&&!ordered?'M2 9H18V12H2ZM8 2H11V18H8Z':'M2 2H18V18H2Z'}/>
         </svg>
         <bdi dir="ltr">{labelFor(value,format)}</bdi><ChevronDown size={14}/>
         <select dir="ltr" data-action="range" aria-label={lens[2]} value={value} onChange={e=>choose(e.target.value)}>
-          {(unlocked ? [...ranges,'1-100'] : ranges).map(v=><option key={v} value={v}>{labelFor(v,format)}</option>)}
+          {options.map(v=><option key={v} value={v}>{v==='ordered' ? names[1]+' · '+format(100) :
+            v==='1-10' ? labelFor(v,format)+' · '+names[0]+' · '+format(55) : labelFor(v,format)}</option>)}
         </select>
       </label>
       <button className="tool" data-action="help" aria-label={t.help} title={t.help} onClick={()=>open('help')}><CircleHelp/></button>

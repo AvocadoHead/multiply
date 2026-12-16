@@ -6,6 +6,7 @@ import {Seconds} from './Clock.jsx'
 import Microphone from './Microphone.jsx'
 import community from './locales/community.js'
 import {World, Feedback, Contact} from './Community.jsx'
+import PracticeMenu, {pairLabels} from './PracticeMenu.jsx'
 import History from './History.jsx'
 import {RoundReport} from './Round.jsx'
 import {readHistory} from './history.js'
@@ -50,7 +51,7 @@ function LanguageMenu({language, choice, automatic, select, t}) {
   </>
 }
 
-export default function Dialog({kind, close, prepare, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps,score,game,stats,lens,ranked,controls,sameLevel}) {
+export default function Dialog({kind, close, prepare, level, unlocked, selectMode, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps,score,game,stats,lens,ranked,controls,sameLevel}) {
   const ref = useRef(null)
   const [panel,setPanel]=useState(null)
   const [localBoard,setLocalBoard]=useState(historyProps.size)
@@ -93,7 +94,7 @@ export default function Dialog({kind, close, prepare, format, t, language, choic
           page==='challenge' ? (progress[language] || progress.en)[7] :
           page==='history' ? (progress[language] || progress.en)[2] :
           page==='round' ? controls.round :
-          page==='mic' ? voiceCopy[0] : page==='restart' ? (math ? '↻ ?' : t.confirm) : t[kind]}</h2>
+          page==='practice' ? lens[2] : page==='mic' ? voiceCopy[0] : page==='restart' ? (math ? '↻ ?' : t.confirm) : t[kind]}</h2>
         <button className="tool" aria-label={t.close} onClick={close}><X/></button>
       </header>
       {page==='challenge' && <div className="challenge-intro">
@@ -133,11 +134,12 @@ export default function Dialog({kind, close, prepare, format, t, language, choic
       {page==='groups' && <Groups {...{language,format,t}} score={ranked===10?score:null}/>}
       {page==='language' && <LanguageMenu {...{language,choice,automatic,select,t}}/>}
       {page==='mic' && <Microphone {...{voiceCopy,copy,settings,error,t,close,consent,language}}/>}
+      {page==='practice' && <PracticeMenu {...{format,language,level,unlocked,selectMode}}/>}
       {page==='help' && <div className="how">
         <div dir="ltr">{format(2)} × {format(3)} = {format(6)} <Check/></div>
         {!math && <p>{t.enter}</p>}
         <div dir="ltr">{format(2)} × {format(3)} = {format(3)} × {format(2)}</div>
-        {!math && <><p>{t.mirrors}</p><p>{t.relax}</p></>}
+        {!math && <><p>{game.ordered ? pairLabels(language,format)[2] : t.mirrors}</p><p>{t.relax}</p></>}
         <Contact {...{language,labels,setPanel}}/>
         <Privacy language={language}/>
       </div>}

@@ -1,10 +1,9 @@
 import React, {memo} from 'react'
-import {boardArea} from './game.js'
+import {boardArea,filledCells} from './game.js'
 
 // A broad ink stroke passes over its faint, dry outline as squares fill in.
-// A square on the diagonal has no distinct reflection.
 const ZenProgress = memo(function ZenProgress({game}) {
-  const filled=game.deck.slice(0,game.times.length).reduce((n,[a,b])=>n+(a===b ? 1 : 2),0)
+  const filled=filledCells(game)
   const area=boardArea(game)
   // Keep the SVG dash units constant when changing ranges. Interpolating
   // 100 previous units against a new length of 25 can flash a full ring.
