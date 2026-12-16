@@ -1,6 +1,6 @@
 import React from 'react'
 import {practiceRanges as ranges} from './game.js'
-import {ArrowLeftRight, ChevronDown, CircleHelp, Play, RotateCcw} from 'lucide-react'
+import {ArrowLeftRight, ChevronDown, CircleHelp, Play} from 'lucide-react'
 
 function Factor({size,value,format,label,change}) {
   return <label className="factor">
@@ -32,7 +32,6 @@ export default function StudyTools({labels,format,cell,inspect,size,range,lens,r
           {(unlocked ? [...ranges,'1-100'] : ranges).map(v=><option key={v} value={v}>{labelFor(v,format)}</option>)}
         </select>
       </label>
-      <button className="tool" data-action="restart" aria-label={t.restart} title={t.restart} onClick={()=>open('restart')}><RotateCcw/></button>
       <button className="tool" data-action="help" aria-label={t.help} title={t.help} onClick={()=>open('help')}><CircleHelp/></button>
     </div>
     <div className="study-caption">

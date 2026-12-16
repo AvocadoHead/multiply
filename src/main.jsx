@@ -2,14 +2,15 @@ import React, {useState, useEffect, useLayoutEffect, useRef, useMemo, useCallbac
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {Globe2, Delete, Check, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
-import {Flag,RefreshCw} from 'lucide-react'
+import {Flag,RefreshCw,Play} from 'lucide-react'
 import Round from './Round.jsx'
 import lensText from './locales/lens.js'
 import {currentChallenge} from './History.jsx'
 import {openingGroup} from './Groups.jsx'
 import {countPractice} from './online.js'
-import {readHistory,recordFinish} from './history.js'
+import {historySize,readHistory,recordFinish} from './history.js'
 import progressText from './locales/progress.js'
+import {roundText} from './locales/round-controls.js'
 import Clock from './Clock.jsx'
 import practice from './locales/practice.js'
 import zenText from './locales/zen.js'
@@ -50,7 +51,7 @@ function initialState() {
   let game
   if(level==='100' && unlocked) {
     const existing=storedBoard('1-100')
-    game=corner ? expandBoard(corner,existing) : existing
+    game=corner && storage.get('largeFresh')!=='true' ? expandBoard(corner,existing) : existing
   } else if(practiceRanges.includes(level)) game=storedBoard(level)
   return {game:game || classic || newBoard(),unlocked,corner}
 }
@@ -130,7 +131,8 @@ function App() {
   const size=boardSide(game)
   const large=size===largeSide
   const pairCount=game.deck.length
-  const [stats,setStats]=useState(()=>readHistory(size))
+  const ranked=historySize(game)
+  const [stats,setStats]=useState(()=>readHistory(ranked))
   const [unlocked,setUnlocked]=useState(initial.unlocked)
   const [showcase,setShowcase]=useState(null)
   const [ripple,setRipple]=useState(null)
@@ -183,6 +185,13 @@ function App() {
   // Follow each new question unless the user requests reduced motion.
   const [follow,setFollow] = useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [study,setStudy]=useState(false)
+  const [ready,setReady]=useState(()=>storage.get('ready')===levelOf(initial.game) && initial.game.times.length===0 && initial.game.elapsed===0)
+  const readyButton=useRef(null)
+  useLayoutEffect(()=>{
+    storage.set('ready',ready ? levelOf(game) : '')
+    if(ready && !dialog) readyButton.current?.focus({preventScroll:true})
+  },[ready,dialog,ranked])
+  const [previewPending,setPreviewPending]=useState(false)
   useEffect(()=>{
     const motion=matchMedia('(prefers-reduced-motion: reduce)')
     function quiet() {setFollow(!motion.matches)}
@@ -203,6 +212,7 @@ function App() {
   const [bloom,setBloom] = useState(null)
   const language = choice==='auto' ? automatic : choice
   const math=language==='math'
+  const controls=roundText(language)
   const t=useMemo(()=>getText(language),[language])
   const format=useMemo(()=>numberPrinter(language),[language])
   const lens=lensText[language] || lensText.en
@@ -211,7 +221,7 @@ function App() {
   const feedbackStyle=feedback || (bloom && !answer ? 'right' : '')
   const complete=count===pairCount
   const pair=game.deck[count]
-  const [elapsed,readTime,saveTime]=useClock(game,!study && !complete && !dialog && !lookOpen)
+  const [elapsed,readTime,saveTime]=useClock(game,!ready && !study && !complete && !dialog && !lookOpen && !clockOpen)
   const accumulated=total(game.times)
   const voiceCopy = voiceNames[language] || voiceNames.en
   const copy = practice[language] || practice.en
@@ -227,15 +237,15 @@ function App() {
       setDialog('mic')
     }
   },size*size,pair ? pair[0]*pair[1] : null,
-    ()=>!!(study || complete || dialog || clockOpen || lookOpen || (pair && manualPair.current===pair)))
+    ()=>!!(ready || study || complete || dialog || clockOpen || lookOpen || (pair && manualPair.current===pair)))
   const previewAnswer=(!answer || wrong) ? voice.partial : null
   const displayed=previewAnswer!=null ? String(previewAnswer) : answer
   const handsFree=voice.listening && voice.settings?.continuous
   const touchPlay=matchMedia('(pointer: coarse)').matches
-  const rapid=!study && !complete && (touchPlay || voice.listening || words || !!bloom?.quick)
+  const rapid=!ready && !study && !complete && (touchPlay || voice.listening || words || !!bloom?.quick)
   // A manual fit holds the overview until the next question.
-  const following=!expansion && follow && game!==fitted
-  const playing=!study && !dialog && !complete && !lookOpen
+  const following=!ready && !expansion && follow && game!==fitted
+  const playing=!ready && !study && !dialog && !complete && !lookOpen
   const {preview,confirm:playAnswer,previewConfirm,enableMusic}=useChime(sound,
     playing && !voice.listening,accumulated+elapsed,volume,answers,
     {music,playing,listening:voice.listening})
@@ -266,19 +276,21 @@ function App() {
   },[bloom])
   useEffect(()=>{
     if(!celebrate || study || dialog || clockOpen || lookOpen) return
-    const id=setTimeout(()=>{
-      setCelebrate(false)
-      if(won(game)) {
-        const next=nextLarge()
-        setShowcase(next)
-        if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setExpansion(game)
-      }
-    },4000)
+    const id=setTimeout(()=>setCelebrate(false),4000)
     return ()=>clearTimeout(id)
-  },[celebrate,study,dialog,clockOpen,lookOpen,game])
+  },[celebrate,study,dialog,clockOpen,lookOpen])
+  useEffect(()=>{
+    if(!previewPending || !won(game) || study || dialog || clockOpen || lookOpen) return
+    const id=setTimeout(()=>{
+      setPreviewPending(false)
+      setShowcase(nextLarge())
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setExpansion(game)
+    },9000)
+    return ()=>clearTimeout(id)
+  },[previewPending,game,study,dialog,clockOpen,lookOpen])
 
   function submit(raw,spoken=false) {
-    if (study || dialog || clockOpen || lookOpen || complete || !raw.trim()) return
+    if (ready || study || dialog || clockOpen || lookOpen || complete || !raw.trim()) return
     const value=parseAnswer(raw,language,size*size)
     if (spoken && value==null) return setFeedback('speech')
     const next=solve(game,String(value),readTime())
@@ -304,8 +316,9 @@ function App() {
         storage.set('corner',JSON.stringify(next))
         storage.set('unlocked','true')
         setUnlocked(true)
+        setPreviewPending(true)
       }
-      if(!game.range) setStats(recordFinish(next))
+      if(ranked) setStats(recordFinish(next))
       countPractice('finish')
     }
     // Accept the next answer while the solved squares are lighting up.
@@ -322,7 +335,7 @@ function App() {
     setFeedback('')
   }
   function press(key) {
-    if (study || dialog || clockOpen || lookOpen || complete) return
+    if (ready || study || dialog || clockOpen || lookOpen || complete) return
     if(key==='enter') {
       if(previewAnswer!=null) {
         voice.confirm()
@@ -340,6 +353,13 @@ function App() {
     function handle(event) {
       if(dialog || clockOpen || lookOpen || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       const key=event.key
+      if(ready) {
+        if(key===' ' && !event.target.closest?.('button')) {
+          event.preventDefault()
+          if(!event.repeat) startReady()
+        }
+        return
+      }
       if(key===' ' && !words && !complete && !event.target.closest?.('button,select,summary,input[type=range]')) {
         event.preventDefault()
         if(!event.repeat) toggleStudy()
@@ -384,7 +404,7 @@ function App() {
 
   function nextLarge() {
     const existing=sessions.current['1-100']?.game || storedBoard('1-100')
-    return corner.current ? expandBoard(corner.current,existing) : existing || newBoard(Math.random,largeSide)
+    return corner.current && storage.get('largeFresh')!=='true' ? expandBoard(corner.current,existing) : existing || newBoard(Math.random,largeSide)
   }
   function choose(level,stayPaused=true) {
     if(level==='1-100' && !unlocked) return
@@ -402,19 +422,33 @@ function App() {
     }
     setStudy(stayPaused)
     setGame(next)
-    setStats(readHistory(boardSide(next)))
+    setStats(readHistory(historySize(next)))
     if(sameQuestion) {
       setWords(saved.words)
       setAnswer(saved.answer)
     }
   }
-  function restart() {
-    resetPlay()
-    if(won(game)) {
-      storage.set('corner',JSON.stringify(game))
-      storage.set('unlocked','true')
+  function startReady() {
+    setReady(false)
+    requestAnimationFrame(()=>input.current?.focus({preventScroll:true}))
+  }
+  function prepare(same=false) {
+    const current=levelOf(game)
+    if(current!=='1-10' && !same) {
+      saveTime()
+      sessions.current[current]={game:{...game,elapsed:readTime()},answer,words}
     }
-    setGame(game.range ? newPractice(...game.range) : large && corner.current ? expandBoard(corner.current) : newBoard(Math.random,size))
+    const level=same ? current : '1-10'
+    const next=level==='1-100' ? newBoard(Math.random,largeSide) : newPractice(...level.split('-').map(Number))
+    // Keep the unlocked expansion and any separate large session intact.
+    if(level==='1-100') storage.set('largeFresh','true')
+    delete sessions.current[level]
+    if(target) dismissTarget()
+    resetPlay()
+    storage.set('level',level==='1-10'?'10':level==='1-100'?'100':level)
+    setGame(next)
+    setStats(readHistory(historySize(next)))
+    setReady(true)
   }
   function resetPlay() {
     setRipple(null)
@@ -422,6 +456,9 @@ function App() {
     setExpansion(null)
     voice.stop()
     setCelebrate(false)
+    setPreviewPending(false)
+    setReady(false)
+    setLookOpen(false)
     setClockOpen(false)
     setDialog(null)
     setFeedback('')
@@ -461,10 +498,7 @@ function App() {
   function toggleStudy() {
     setRipple(null)
     setFitted(null)
-    if(showcase) {
-      choose('1-100')
-      return
-    }
+    if(ready) return startReady()
     if(!study) countPractice('study')
     voice.stop()
     setBloom(null)
@@ -535,9 +569,8 @@ function App() {
   const boardSize=boardSide(visible)
   const manual=zoom>1
   const increment=large ? 2 : .25
-  const studyLabel=study ? zen[1] : lens[0]
   const heading=math ? '1 × 2' : t.title
-  const mode=[study && 'study-mode',words?'word-mode':keypad && 'show-keys',complete && 'round-end'].filter(Boolean).join(' ')
+  const mode=[ready && 'ready-mode',study && 'study-mode',words?'word-mode':keypad && 'show-keys',complete && 'round-end'].filter(Boolean).join(' ')
   return <>
     <main data-size={boardSize} className={mode}>
       <header className="masthead">
@@ -555,10 +588,12 @@ function App() {
         <nav>
           <Appearance {...{look,chooseLook,language,tilted}} flatLabel={t.flat} tiltLabel={t.tilt}
             canTilt={boardSize!==largeSide} toggleTilt={flipTilt} open={lookOpen} setOpen={setLookOpen}/>
+          {large && <button className="tool classic-return" data-action="return-classic" aria-label={controls.classic} title={controls.classic}
+            onClick={()=>choose('1-10',false)}><bdi dir="ltr">1–10</bdi></button>}
           <Clock ms={accumulated+elapsed} musicLabel={zen[2]} {...{music,toggleMusic,language,copy,soundLabel,t,labels,volume,changeVolume,mute,answers,toggleAnswers}}
             hearLevel={event=>{if(!voice.listening && answers) previewConfirm(event)}}
             mode={sound} change={changeSound} open={clockOpen} setOpen={setClockOpen}
-            restart={()=>open('restart')} {...{study,studyLabel,toggleStudy,complete}}/>
+            restart={()=>open('restart')} {...{study,controls,toggleStudy,complete,ready}}/>
           <div className="divider"/>
           <Tool action="language" label={t.language} onClick={()=>open('language')}>
             <Globe2/><span>{displayName(language)}</span>
@@ -566,16 +601,21 @@ function App() {
         </nav>
       </header>
       <div className="play" data-rapid={rapid || undefined}>
-        <div className={'board-window'+((following || manual) && !study && !complete ? ' following':'')}>
-          <Board key={boardSize} game={visible} size={boardSize} {...{pair,format,tilted,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,ripple,setRipple}}
-            hint={lens[ripple?4:1]} onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} paused={!!dialog || clockOpen} title={t.title}/>
+        <div inert={ready} aria-hidden={ready || undefined} className={'board-window'+((following || manual) && !study && !complete ? ' following':'')}>
+          <Board key={boardSize} game={visible} size={boardSize} pair={ready?null:pair} {...{format,tilted,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,ripple,setRipple}}
+            hint={lens[ripple?4:1]} onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} waiting={ready} paused={ready || !!dialog || clockOpen} title={t.title}/>
         </div>
         <div className="console">
           <div id="practice-menu" inert={!study}>
             <StudyTools {...{labels,format,cell,inspect,size,lens,ripple,choose,unlocked,t,open,zen,toggleStudy}} range={game.range}/>
           </div>
-          {complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,restart,stats,target,otherLabel,progress,lens,zen}}
-            advance={()=>choose(large || game.range?'1-10':'1-100',false)} showHistory={()=>open('history')} showWorld={()=>open('world')}/> :
+          {ready ? <section className="race-ready" aria-label={controls.ready}>
+            <p><bdi dir="ltr">{levelOf(game).replace('-','–')}</bdi> · {controls.ready}</p>
+            <button className="primary" data-action="start-ready" ref={readyButton} onClick={startReady}><Play size={18}/>{controls.start}</button>
+            <small>{controls.readyHint}</small>
+          </section> : complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,stats,target,otherLabel,progress,lens,zen,ranked}}
+            prepare={()=>prepare()} advance={()=>choose(large || game.range?'1-10':'1-100',false)} showRound={()=>open('round')}
+            showHistory={()=>open('history')} showWorld={()=>open('world')}/> :
           <div className="answers" inert={study}>
           <div className={'entry '+feedbackStyle}>
             <div className="input-tools">
@@ -627,9 +667,10 @@ function App() {
         </div>
       </div>
     </main>
-    {dialog && <Dialog key={groupVisit} {...{t,language,choice,automatic,select,format,restart,voiceCopy,copy}}
-      historyProps={{stats,setStats,size,target,dismissTarget,openGroups:()=>open('groups')}}
-      score={complete && !large && !game.range ? Math.round(accumulated) : null} settings={voice.settings} error={micError}
+    {dialog && <Dialog key={groupVisit} {...{t,language,choice,automatic,select,format,prepare,voiceCopy,copy,controls,lens,game,stats}}
+      historyProps={{stats,setStats,size:ranked || side,target,dismissTarget,openGroups:()=>open('groups')}}
+      ranked={ranked} sameLevel={levelOf(game)!=='1-10'}
+      score={complete && ranked ? Math.round(accumulated) : null} settings={voice.settings} error={micError}
       kind={dialog} consent={startVoice} close={closeDialog}/>}
   </>
 }

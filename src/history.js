@@ -1,7 +1,7 @@
 import {boardSide, keyOf, largeSide, side, total} from './game.js'
 
 // Existing 10×10 records stay in place. The 100×100 times have their own best.
-const keys = new Map([[side,'multiply.v1.history'],[largeSide,'multiply.v1.history.100']])
+const keys = new Map([[5,'multiply.v1.history.5'],[side,'multiply.v1.history'],[largeSide,'multiply.v1.history.100']])
 const unsaved = new Map()
 const limit = 30
 const empty = () => ({count:0, total:0, best:null, recent:[]})
@@ -54,9 +54,15 @@ function save(size,history) {
   return history
 }
 
+export function historySize(game) {
+  const size=boardSide(game)
+  if(!size || !game.range) return size
+  return game.range[0]===1 && game.range[1]===5 ? 5 : null
+}
+
 export function recordFinish(game) {
-  const size = boardSide(game)
-  if (!size || game.range) return readHistory()
+  const size=historySize(game)
+  if (!size) return readHistory()
   const previous = readHistory(size)
   const {deck,times} = game
   if (!Array.isArray(times) || times.length !== deck.length ||

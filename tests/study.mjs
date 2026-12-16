@@ -256,6 +256,7 @@ async function sounds(page,width) {
   await page.locator('.summary').waitFor()
   assert.deepEqual(await notes(),[],'No finish melody on restore')
   await page.locator('.play-again').click()
+  await page.locator('[data-action=start-ready]').click()
   await clock.click()
   const music=page.locator('[data-action=music]')
   assert.equal(await music.isChecked(),false)

@@ -89,7 +89,8 @@ export function useExplore({surface,size,study,wave,zoom,onZoom,paused,onInspect
     dragged.current=points.size>0
     points.set(event.pointerId,{x:event.clientX,y:event.clientY})
     if(points.size===2) pinch.current=(zoom>1?zoom:auto.scale)
-    event.target.setPointerCapture(event.pointerId)
+    // Anchor drags to the stationary surface, not a moving tile.
+    if(event.pointerType!=='mouse') event.currentTarget.setPointerCapture(event.pointerId)
   }
   function move(event) {
     if(!points.has(event.pointerId)) return
@@ -101,6 +102,7 @@ export function useExplore({surface,size,study,wave,zoom,onZoom,paused,onInspect
     const sheet=surface.current
     const base=current.current.scale>1 ? current.current : auto
     if(!before.span && zoom===1) return
+    if(event.pointerType==='mouse' && !sheet.hasPointerCapture(event.pointerId)) sheet.setPointerCapture(event.pointerId)
     sheet.toggleAttribute('data-dragging',true)
     if(before.span) pinch.current=Math.min(limit,Math.max(1,pinch.current*after.span/before.span))
     magnify(base,before.span?pinch.current/base.scale:1,origin(before),
@@ -138,6 +140,7 @@ export function useExplore({surface,size,study,wave,zoom,onZoom,paused,onInspect
   return [{
     ...(study?{tabIndex:0,role:'group','aria-keyshortcuts':'ArrowLeft ArrowRight ArrowUp ArrowDown Enter + - 0 Escape'}:{}),
     onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up,
+    onPointerLeave:event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId)) up(event)},
     onLostPointerCapture:up,onClick:tap,onKeyDown:key
   },view]
 }

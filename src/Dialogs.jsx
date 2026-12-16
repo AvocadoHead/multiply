@@ -5,6 +5,8 @@ import Microphone from './Microphone.jsx'
 import community from './locales/community.js'
 import {World, Feedback, Contact} from './Community.jsx'
 import History from './History.jsx'
+import {RoundReport} from './Round.jsx'
+import {readHistory} from './history.js'
 import Groups from './Groups.jsx'
 import Privacy from './Privacy.jsx'
 import groups from './locales/groups.js'
@@ -46,12 +48,15 @@ function LanguageMenu({language, choice, automatic, select, t}) {
   </>
 }
 
-export default function Dialog({kind, close, restart, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps,score}) {
+export default function Dialog({kind, close, prepare, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps,score,game,stats,lens,ranked,controls,sameLevel}) {
   const ref = useRef(null)
   const [panel,setPanel]=useState(null)
+  const [localBoard,setLocalBoard]=useState(historyProps.size)
+  const [,refreshLocal]=useState(0)
+  const [worldBoard,setWorldBoard]=useState(kind==='world' ? ranked || 10 : historyProps.size)
   const labels=community[language] || community.en
   const page=panel || kind
-  const previous=kind==='history'?(progress[language] || progress.en)[2]:t.help
+  const previous=kind==='history'?(progress[language] || progress.en)[2]:kind==='round'?controls.round:t.help
   const last=useRef(null)
   useEffect(()=>{
     if(panel) ref.current.querySelector('#dialog-heading').focus({preventScroll:true})
@@ -64,7 +69,7 @@ export default function Dialog({kind, close, restart, format, t, language, choic
     return ()=>node.close()
   },[])
   const math = language === 'math'
-  return <dialog ref={ref} aria-labelledby="dialog-heading" onCancel={e=>{if(panel){e.preventDefault();setPanel(null)}else close()}}
+  return <dialog ref={ref} data-view={page} aria-labelledby="dialog-heading" onCancel={e=>{if(panel){e.preventDefault();setPanel(null)}else close()}}
     onClick={e=>{if(e.target === e.currentTarget) close()}}>
     <div className="dialog-content">
       <header>
@@ -72,6 +77,7 @@ export default function Dialog({kind, close, restart, format, t, language, choic
         <h2 id="dialog-heading" tabIndex={-1}>{page==='world' ? labels[0] : page==='feedback' ? labels[5] : page==='groups' ? (groups[language] || groups.en)[0] :
           page==='challenge' ? (progress[language] || progress.en)[7] :
           page==='history' ? (progress[language] || progress.en)[2] :
+          page==='round' ? controls.round :
           page==='mic' ? voiceCopy[0] : page==='restart' ? (math ? '↻ ?' : t.confirm) : t[kind]}</h2>
         <button className="tool" aria-label={t.close} onClick={close}><X/></button>
       </header>
@@ -81,10 +87,28 @@ export default function Dialog({kind, close, restart, format, t, language, choic
           <Play size={18}/>{math?'1 × 2':t.title}
         </button>
       </div>}
-      {page==='world' && <World {...{language,format,labels,score}}/>}
+      {page==='world' && <>
+        <nav className="rank-switch" aria-label={controls.compare}>
+          {[5,10,100].map(n=><button key={n} data-world-board={n} aria-pressed={worldBoard===n}
+            onClick={()=>setWorldBoard(n)}><bdi dir="ltr">{format(1)}–{format(n)}</bdi></button>)}
+        </nav>
+        <World key={worldBoard} size={worldBoard} score={ranked===worldBoard?score:null} {...{language,format,labels}}/>
+      </>}
+      {page==='round' && <RoundReport {...{game,stats,format,t,lens,language,ranked}}
+        compare={()=>{setWorldBoard(ranked);setPanel('world')}}/>}
       {page==='feedback' && <Feedback {...{language,labels}}/>}
-      {page==='history' && <History {...{language,format,t,labels,setPanel}} {...historyProps}/>}
-      {page==='groups' && <Groups {...{language,format,t,score}}/>}
+      {page==='history' && <>
+        <nav className="rank-switch" aria-label={controls.local}>
+          {[5,10,100].map(n=><button key={n} data-local-board={n} aria-pressed={localBoard===n}
+            onClick={()=>setLocalBoard(n)}><bdi dir="ltr">{format(1)}–{format(n)}</bdi></button>)}
+        </nav>
+        <History key={localBoard} {...{language,format,t,labels}} {...historyProps} size={localBoard}
+          target={localBoard===10 ? historyProps.target : null}
+          stats={localBoard===historyProps.size ? historyProps.stats : readHistory(localBoard)}
+          setStats={next=>{if(localBoard===historyProps.size) historyProps.setStats(next);else refreshLocal(v=>v+1)}}
+          setPanel={panel=>{if(panel==='world') setWorldBoard(localBoard);setPanel(panel)}}/>
+      </>}
+      {page==='groups' && <Groups {...{language,format,t}} score={ranked===10?score:null}/>}
       {page==='language' && <LanguageMenu {...{language,choice,automatic,select,t}}/>}
       {page==='mic' && <Microphone {...{voiceCopy,copy,settings,error,t,close,consent,language}}/>}
       {page==='help' && <div className="how">
@@ -95,9 +119,11 @@ export default function Dialog({kind, close, restart, format, t, language, choic
         <Contact {...{language,labels,setPanel}}/>
         <Privacy language={language}/>
       </div>}
-      {page==='restart' && <div className="actions">
+      {page==='restart' && <div className="restart-ready">
+        <p>{controls.replaces}</p>
+        <button className="primary" data-action="confirm-ready" onClick={()=>prepare()} aria-label={controls.classicStart}><RotateCcw size={18}/>{controls.classicStart}</button>
+        {sameLevel && <button data-action="same-ready" onClick={()=>prepare(true)}>{controls.sameStart}</button>}
         <button onClick={close}>{math ? '×' : t.cancel}</button>
-        <button className="primary" onClick={restart} aria-label={t.restart}><RotateCcw size={18}/>{!math && t.restart}</button>
       </div>}
     </div>
   </dialog>
