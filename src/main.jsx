@@ -14,6 +14,7 @@ import {countPractice} from './online.js'
 import {historySize,readHistory,recordFinish} from './history.js'
 import progressText from './locales/progress.js'
 import {roundText} from './locales/round-controls.js'
+import {answerHint} from './locales/answer-hints.js'
 import Clock from './Clock.jsx'
 import practice from './locales/practice.js'
 import zenText from './locales/zen.js'
@@ -233,6 +234,7 @@ function App() {
   const language = choice==='auto' ? automatic : choice
   const math=language==='math'
   const controls=roundText(language)
+  const inputHint=answerHint[language]
   const t=useMemo(()=>getText(language),[language])
   const format=useMemo(()=>numberPrinter(language),[language])
   const lens=lensText[language] || lensText.en
@@ -705,6 +707,7 @@ function App() {
               <span className="factors">{format(pair[0])}<i>×</i>{format(pair[1])}<i>=</i></span>
               <input ref={input} type="text" dir="auto" inputMode={words?'text':'none'} enterKeyHint="done" maxLength={80} autoComplete="off" spellCheck="false"
                 aria-label={t.answer+' '+format(pair[0])+' × '+format(pair[1])+' = ?'} aria-invalid={wrong}
+                aria-describedby={inputHint ? 'answer-hint' : undefined}
                 onFocus={e=>e.target.select()}
                 placeholder={previewAnswer!=null ? format(previewAnswer) : words || voice.listening ? '' : '?'}
                 value={(previewAnswer!=null ? '' : answer).replace(/[0-9]/g,d=>format(Number(d)))}
@@ -723,6 +726,7 @@ function App() {
                 {displayed || feedbackStyle==='right'?<Check/>:<CornerDownLeft/>}
               </Tool>
             </div>
+            {inputHint && <p id="answer-hint" className="answer-hint" dir="auto">{inputHint}</p>}
             <div className={'feedback '+feedbackStyle} role="status">
               {voice.recovering ? <span className="reconnecting">{voiceCopy[2]}</span> :
                 voice.listening && previewAnswer!=null ? voiceCopy[2] :
