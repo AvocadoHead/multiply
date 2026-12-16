@@ -11,6 +11,7 @@ import {openingGroup} from './Groups.jsx'
 import {division,profile,rankingLink} from './division.js'
 import divisions from './locales/divisions.js'
 import {countPractice} from './online.js'
+import {initAnalytics} from './analytics.js'
 import {historySize,readHistory,recordFinish} from './history.js'
 import progressText from './locales/progress.js'
 import {roundText} from './locales/round-controls.js'
@@ -764,4 +765,5 @@ function App() {
   </>
 }
 
+initAnalytics()
 createRoot(document.getElementById('root')).render(<App/>)

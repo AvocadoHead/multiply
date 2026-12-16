@@ -1,4 +1,5 @@
 import {division,profile,minimumTime,eligible} from './division.js'
+import {measurePractice} from './analytics.js'
 
 // Public client configuration. Neither value grants access to database rows.
 export const service = 'https://eliqmxuidcrqweevidbq.supabase.co'
@@ -65,6 +66,7 @@ export function setCounting(value) {
   return isCounting()
 }
 export function countPractice(event) {
+  measurePractice(event)
   if(division==='agent' || !isCounting()) return
   // No group, account or session identifier. Failures never affect practice.
   call('count_practice',{event}).catch(()=>{})

@@ -59,7 +59,13 @@ export async function checkCommunity(browser,url) {
         localStorage.setItem('multiply.v1.history',JSON.stringify({count:1,total:65234,best:65234,
           recent:[{ms:65234,day:'2026-12-14',hardest:[[1,2,1800],[2,3,1600],[3,4,1500]]}]}))
       })
+      // The ranking now has its own shareable URL. Reloading it reopens
+      // the ranking, so return to the board before testing the history menu.
+      assert.equal(new URL(page.url()).hash,'#ranking=human-10')
       await page.reload()
+      await page.locator('dialog[data-view="world"] .leaders li').waitFor()
+      await page.keyboard.press('Escape')
+      await page.locator('dialog').waitFor({state:'detached'})
       await click('history')
       await click('world')
       await click('open-entry')

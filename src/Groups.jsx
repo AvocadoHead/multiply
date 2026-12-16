@@ -1,6 +1,8 @@
 import React, {useState,useEffect} from 'react'
 import {Check, Copy, LogOut, RefreshCw, Trash2, Trophy, Users} from 'lucide-react'
 import {groupRequest,isCounting,setCounting} from './online.js'
+import {analyticsAllowed,setAnalytics} from './analytics.js'
+import analyticsCopy from './locales/analytics.js'
 import {completeLogin,getAccessToken,isSignedIn,login,loginPending,signOut} from './account.js'
 import groups from './locales/groups.js'
 import {duration} from './game.js'
@@ -50,12 +52,23 @@ function remember(signed,room,remove=false) {
 export function OnlineOptions({language,openGroups}) {
   const labels=groups[language] || groups.en
   const [enabled,setEnabled]=useState(isCounting)
+  const [analytics,setChoice]=useState(analyticsAllowed)
+  useEffect(()=>{
+    const refresh=()=>setChoice(analyticsAllowed())
+    window.addEventListener('storage',refresh)
+    return ()=>window.removeEventListener('storage',refresh)
+  },[])
   return <div className="online-options">
     <button className="primary" data-action="groups" onClick={openGroups}><Users size={18}/>{labels[0]}</button>
     <label>
       <input type="checkbox" data-action="usage" checked={enabled}
         onChange={event=>setEnabled(setCounting(event.target.checked))}/>
       <span>{labels[10]}<small>{labels[11]}</small></span>
+    </label>
+    <label>
+      <input type="checkbox" data-action="analytics" checked={analytics}
+        onChange={event=>setChoice(setAnalytics(event.target.checked))}/>
+      <span><bdi dir="ltr">Google Analytics</bdi><small>{analyticsCopy[language] || analyticsCopy.en}</small></span>
     </label>
     <Privacy language={language}/>
   </div>
