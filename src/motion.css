@@ -28,9 +28,6 @@
 .play[data-rapid] .paper-stack td.fresh .product {animation-name:quick-bloom}
 .play[data-rapid] .paper-stack td.fresh::before {content:none}
 .play[data-rapid] .paper-stack .mystery,.play[data-rapid] .paper-stack td.mirror .array-mark {animation:none}
-@media (pointer:coarse) {
-  .play[data-rapid] .board-camera:not([data-aim]) {transition:none}
-}
 
 @keyframes quick-bloom {
   0% {transform:scale(.94)}
