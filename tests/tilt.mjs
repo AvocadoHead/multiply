@@ -68,6 +68,7 @@ export async function checkTilt(browser,url) {
       await page.goto(url)
       await page.locator('.board-camera[data-aim="6-7"]').waitFor()
       assert.equal(await page.locator('td.mirror .array-mark circle').count(),42)
+      await page.locator('[data-action=theme]').click()
       const {checks,approach}=await page.evaluate(testTilt)
       assert.ok(Math.abs(approach[0]-1)<.01 && approach[1]>1 && approach[1]<1.18)
       assert.ok(approach[2]>1.3 && approach[2]<approach[3] && approach[3]>1.8)

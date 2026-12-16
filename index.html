@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#20211f"/>
     <script>
-      // Set ink and paper together before the first frame, including on reload.
+      // Restore a fixed palette before paint. The saved board resolves the rotating palette.
+      const stocks = {light:'#f6f0df', dark:'#20211f', color:'#eae6fa', forest:'#183128', gold:'#ffebcc', silver:'#dbe5ef'}
+      let palette = 'light'
       try {
-        if (localStorage.getItem('multiply.v1.theme') === 'light') {
-          document.documentElement.dataset.theme = 'light'
-          document.querySelector('meta[name=theme-color]').content = '#f6f0df'
-        }
-      } catch { /* The dark palette is the default when storage is unavailable. */ }
+        const saved = localStorage.getItem('multiply.v1.theme')
+        if (Object.hasOwn(stocks, saved)) palette = saved
+      } catch { /* Use paper when storage is unavailable. */ }
+      document.documentElement.dataset.theme = palette
+      document.documentElement.dataset.ink = ['dark','forest'].includes(palette) ? 'glow' : 'print'
+      document.querySelector('meta[name=theme-color]').content = stocks[palette]
     </script>
     <meta name="referrer" content="no-referrer"/>
     <link rel="privacy-policy" href="./privacy.html"/>

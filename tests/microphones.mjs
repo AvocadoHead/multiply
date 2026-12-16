@@ -466,6 +466,8 @@ async function finishByVoice(browser,url) {
     })
     await page.goto(url)
     await page.locator('[data-action=theme]').tap()
+    await page.locator('[data-look=light]').tap()
+    await page.locator('[data-action=theme]').tap()
     await page.locator('[data-action=mic]').tap()
     await page.locator('#hands-free').check()
     if(process.env.SCREENSHOTS==='1') await page.screenshot({path:'.review/continuous-mobile.png'})
