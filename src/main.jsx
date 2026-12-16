@@ -4,6 +4,7 @@ import {flushSync} from 'react-dom'
 import {Globe2, Delete, Check, ChevronDown, Keyboard, CornerDownLeft, X, Mic, Square, CaseSensitive} from 'lucide-react'
 import {Flag,RefreshCw,Play} from 'lucide-react'
 import Round from './Round.jsx'
+import {clearInk,cornerGrid,reverseExpansion} from './replay.js'
 import lensText from './locales/lens.js'
 import {currentChallenge} from './History.jsx'
 import {openingGroup} from './Groups.jsx'
@@ -139,17 +140,23 @@ function App() {
   const sessions=useRef({})
   const [expansion,setExpansion]=useState(null)
   const [returning,setReturning]=useState(null)
-  const returningNow=!!returning && !expansion
+  const boardWindow=useRef(null)
+  const replaying=!!(returning?.wipe || returning?.corner)
+  const returningNow=!!returning && !expansion && (!returning.wipe || !!returning.corner)
+  const erasing=returning?.wipe && !expansion
   useEffect(()=>{
-    if(!expansion) return
+    if(!expansion || returning?.reverse) return
     const id=setTimeout(()=>setExpansion(null),2500)
     return ()=>clearTimeout(id)
-  },[expansion])
+  },[expansion,returning?.reverse])
   useEffect(()=>{
-    if(!returningNow) return
-    const id=setTimeout(returning.finish,900)
+    if(!returningNow || erasing) return
+    const id=setTimeout(()=>{
+      if(returning.corner) setReturning({...returning,wipe:true})
+      else returning.finish()
+    },900)
     return ()=>clearTimeout(id)
-  },[returning,returningNow])
+  },[returning,returningNow,erasing])
   const [target,setTarget]=useState(currentChallenge)
   const [groupVisit,setGroupVisit]=useState(0)
   useEffect(()=>{
@@ -251,7 +258,7 @@ function App() {
   const touchPlay=matchMedia('(pointer: coarse)').matches
   const rapid=!ready && !study && !complete && (touchPlay || voice.listening || words || !!bloom?.quick)
   // A manual fit holds the overview until the next question.
-  const following=!ready && !expansion && follow && game!==fitted
+  const following=!ready && !replaying && !expansion && follow && game!==fitted
   const playing=!returning && !ready && !study && !dialog && !complete && !lookOpen
   const {preview,confirm:playAnswer,previewConfirm,enableMusic}=useChime(sound,
     playing && !voice.listening,accumulated+elapsed,volume,answers,
@@ -282,10 +289,10 @@ function App() {
     return ()=>clearTimeout(id)
   },[bloom])
   useEffect(()=>{
-    if(!celebrate || study || dialog || clockOpen || lookOpen) return
+    if(!celebrate || replaying || study || dialog || clockOpen || lookOpen) return
     const id=setTimeout(()=>setCelebrate(false),4000)
     return ()=>clearTimeout(id)
-  },[celebrate,study,dialog,clockOpen,lookOpen])
+  },[celebrate,replaying,study,dialog,clockOpen,lookOpen])
   useEffect(()=>{
     if(!previewPending || !won(game) || study || dialog || clockOpen || lookOpen) return
     const id=setTimeout(()=>{
@@ -446,6 +453,48 @@ function App() {
     setReady(false)
     requestAnimationFrame(()=>input.current?.focus({preventScroll:true}))
   }
+  function replay(same=false) {
+    if(returning) return
+    const back=!!showcase || (large && !same)
+    if(!follow || (!back && !game.times.length)) return prepare(same)
+    voice.stop()
+    setPreviewPending(false)
+    setDialog(null)
+    setStudy(false)
+    setRipple(null)
+    setCell(null)
+    setBloom(null)
+    setZoom(1)
+    if(words) setKeypad(false)
+    setReturning({finish:()=>prepare(same),wipe:!back,
+      corner:back ? (showcase ? game : cornerGrid(game)) : null,
+      reverse:!!(expansion && showcase)})
+  }
+  // Keep the old board mounted until its ink has cleared. The existing
+  // ready screen owns the new game and still waits for an explicit start.
+  useLayoutEffect(()=>{
+    if(!erasing && !returning?.reverse) return
+    const sheet=boardWindow.current
+    const animations=returning.reverse ? reverseExpansion(sheet) :
+      clearInk(sheet.querySelector('.replay-corner') || sheet,game)
+    let active=true
+    const finish=()=>{
+      if(!active) return
+      active=false
+      if(returning.reverse && !document.hidden) {
+        setShowcase(null)
+        setExpansion(null)
+        setReturning({finish:returning.finish,wipe:true,flat:true})
+      } else returning.finish()
+    }
+    Promise.allSettled(animations.map(a=>a.finished)).then(finish)
+    document.addEventListener('visibilitychange',finish)
+    return ()=>{
+      active=false
+      document.removeEventListener('visibilitychange',finish)
+      animations.forEach(a=>a.cancel())
+    }
+  },[returning,erasing])
   function prepare(same=false) {
     const current=levelOf(game)
     if(current!=='1-10' && !same) {
@@ -588,7 +637,7 @@ function App() {
   const heading=math ? '1 × 2' : t.title
   const mode=[ready && 'ready-mode',study && 'study-mode',words?'word-mode':keypad && 'show-keys',complete && 'round-end'].filter(Boolean).join(' ')
   return <>
-    <main data-size={boardSize} className={mode} data-returning={returning ? true : undefined}>
+    <main data-size={boardSize} className={mode} data-returning={returning ? true : undefined} data-replay={replaying ? erasing ? 'erase' : 'return' : undefined}>
       <header className="masthead" inert={!!returning}>
         <div className="identity">
           <h1 className={heading.length>14?'long':''}>{heading}</h1>
@@ -617,8 +666,9 @@ function App() {
         </nav>
       </header>
       <div className="play" data-rapid={rapid || undefined}>
-        <div inert={ready} aria-hidden={ready || undefined} className={'board-window'+((following || manual) && !study && !complete ? ' following':'')}>
-          <Board key={boardSize} game={visible} size={boardSize} pair={ready?null:pair} tilted={tilted && !ready} {...{format,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,ripple,setRipple}}
+        <div ref={boardWindow} inert={ready || replaying} aria-hidden={ready || undefined} className={'board-window'+((following || manual) && !study && !complete ? ' following':'')}>
+          <Board key={boardSize} game={visible} size={boardSize} pair={ready || replaying ? null : pair} tilted={tilted && !ready && !returning?.flat}
+            replayCorner={returningNow && returning.corner} {...{format,celebrate,study,zoom,rapid,cell,following,light,zoomBy,expansion,ripple,setRipple}}
             hint={lens[ripple?4:1]} onZoom={handZoom} onInspect={inspect} onPause={toggleStudy} fresh={bloom?.pair} waiting={ready} returning={returningNow} paused={ready || !!dialog || clockOpen || !!returning} title={t.title}/>
         </div>
         <div className="console" inert={!!returning}>
@@ -630,7 +680,7 @@ function App() {
             <button className="primary" data-action="start-ready" ref={readyButton} onClick={startReady}><Play size={18}/>{controls.start}</button>
             <small>{controls.readyHint}</small>
           </section> : complete ? !study && <Round key={levelOf(game)} {...{game,format,t,math,language,stats,target,otherLabel,progress,lens,zen,ranked}}
-            prepare={()=>returnToClassic(()=>prepare())}
+            prepare={()=>replay()}
             advance={()=>large ? returnToClassic(()=>choose('1-10',false)) : choose(game.range?'1-10':'1-100',false)} showRound={()=>open('round')}
             showHistory={()=>open('history')} showWorld={()=>open('world')}/> :
           <div className="answers" inert={study}>
@@ -686,7 +736,7 @@ function App() {
     </main>
     {dialog && <Dialog key={groupVisit} {...{t,language,choice,automatic,select,format,voiceCopy,copy,controls,lens,game,stats}}
       historyProps={{stats,setStats,size:ranked || side,target,dismissTarget,openGroups:()=>open('groups')}}
-      prepare={same=>{if(!same && (large || showcase)) {setDialog(null);returnToClassic(()=>prepare())} else prepare(same)}}
+      prepare={replay}
       ranked={ranked} sameLevel={levelOf(game)!=='1-10'}
       score={complete && ranked ? Math.round(accumulated) : null} settings={voice.settings} error={micError}
       kind={dialog} consent={startVoice} close={closeDialog}/>}

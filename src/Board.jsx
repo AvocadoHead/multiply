@@ -136,7 +136,7 @@ const Grid = memo(function Grid({study,game,format,title,a,b,freshKey,celebrate,
 })
 
 const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, tilted, paused=false, celebrate=false,
-  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, ripple, setRipple, hint, waiting=false, returning=false}) {
+  study=false, zoom=1, onZoom, onInspect, cell, following, rapid=false, size, light, zoomBy, onPause, expansion, ripple, setRipple, hint, waiting=false, returning=false, replayCorner}) {
   const surface = useRef(null)
   const [tracked,setTracked]=useState(null)
   const [afterglow,setAfterglow]=useState(false)
@@ -186,6 +186,7 @@ const Board = memo(function Board({game, pair, fresh:solvedPair, format, title, 
       {large ? <LargeGrid {...{study,game,format,title,a,b,freshKey,celebrate,view,zoom,light,reveal}}/> :
         <Grid {...{study,game,format,title,a,b,freshKey,celebrate,reveal}}/>}
     </div>
+    {replayCorner && <div className="replay-corner" aria-hidden="true"><Grid game={replayCorner} format={format}/></div>}
   </div></div>
 })
 

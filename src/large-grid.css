@@ -62,3 +62,15 @@
   transition:transform .86s cubic-bezier(.44,.06,.22,1);
 }
 main .viewfinder:has(.paper-stack.returning) {--edge:0}
+
+/* Each axis occupies one of the map's 101 units. Fade only the ink. */
+@property --ink-radius {syntax:"<percentage>";inherits:false;initial-value:100%}
+[data-replay=erase] .large-grid > .large-map {
+  mask-image:radial-gradient(circle at calc(100% * 51 / 101) calc(100% * 50 / 101),
+    black var(--ink-radius),transparent calc(var(--ink-radius) + 15%))
+}
+
+/* Crossfade the magnified canvas to its matching table before erasing.
+   The two layers share the same 11-unit square, including the axes. */
+.replay-corner {position:absolute;inset:0;pointer-events:none;animation:ink-in .22s .68s ease both}
+.paper-stack.returning:has(.replay-corner) .board-camera {animation:ink-out .22s .68s ease both}

@@ -186,3 +186,11 @@
 @media(prefers-reduced-motion:reduce) {
   .paper-stack:not(.study) :is(.peek,.large-peek) {display:none}
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .console,.board-window {transition:opacity .38s ease-in-out}
+  main[data-replay] .console {opacity:0}
+  main[data-replay] .paper-stack:not(.returning) .board-camera {transition-duration:.72s}
+  main[data-replay] .celebrate td[data-filled=true]::after {transition:scale .32s ease;scale:0}
+  main[data-replay] .large-ripple {transition:scale .35s ease;scale:0}
+}

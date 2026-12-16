@@ -17,6 +17,8 @@ Fill a 10 × 10 multiplication table in 55 turns, then unlock the optional 100 �
 
 ## Personal practice and challenges
 
+When you play again, the numbers fade from the outside inward. If the classic board has already receded, the camera first returns to it. The new clock waits for you to press Start. Reduced motion skips the wipe.
+
 The brush circle beside the pair count opens this browser's history. Finishing a board records the active time, day and three slowest pairs. The history shows the number of completed boards, total active practice time on those boards, a personal best, the latest five times with their fastest and slowest rounds, and pairs to revisit from the last board. A reload does not create a result. The 30 most recent boards remain on the device along with the lifetime counters. Clearing history asks for confirmation and preserves the current board. People sharing a browser profile share these statistics.
 
 After finishing a classic board, choose **Copy challenge link** in the history panel. The URL fragment contains only the target duration in milliseconds. Opening it shows the target and keeps any existing progress. The goal is to match or beat the target in whole active seconds. Challenges are informal and use the regular practice clock. No results are sent back to the sender. Use the × beside the target in history to leave the challenge.
