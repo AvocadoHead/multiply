@@ -51,7 +51,7 @@ function LanguageMenu({language, choice, automatic, select, t}) {
   </>
 }
 
-export default function Dialog({kind, close, prepare, level, unlocked, selectMode, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps,score,game,stats,lens,ranked,controls,sameLevel}) {
+export default function Dialog({kind, close, prepare, level, unlocked, selectMode, format, t, language, choice, automatic, select, voiceCopy, consent, copy, settings, error, historyProps,score,game,stats,lens,ranked,controls}) {
   const ref = useRef(null)
   const [panel,setPanel]=useState(null)
   const [localBoard,setLocalBoard]=useState(historyProps.size)
@@ -145,8 +145,9 @@ export default function Dialog({kind, close, prepare, level, unlocked, selectMod
       </div>}
       {page==='restart' && <div className="restart-ready">
         <p>{controls.replaces}</p>
-        <button className="primary" data-action="confirm-ready" onClick={()=>prepare()} aria-label={controls.classicStart}><RotateCcw size={18}/>{controls.classicStart}</button>
-        {sameLevel && <button data-action="same-ready" onClick={()=>prepare(true)}>{controls.sameStart}</button>}
+        {game.range && <button className="primary" data-action="same-ready" onClick={()=>prepare(true)}><RotateCcw size={18}/>{controls.sameStart}</button>}
+        <button className={game.range ? undefined : 'primary'} data-action="confirm-ready" onClick={()=>prepare(false)}><RotateCcw size={18}/>{controls.classicStart}</button>
+        {!game.range && level==='1-100' && <button data-action="same-ready" onClick={()=>prepare(true)}>{controls.sameStart}</button>}
         <button onClick={close}>{math ? '×' : t.cancel}</button>
       </div>}
     </div>
