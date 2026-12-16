@@ -135,9 +135,12 @@ export function World({language,format,labels,score,size=10}) {
   const minimum = size===5 ? 3000 : size===100 ? 1010000 : 11000
   const controls=roundText(language)
   const best=local>=minimum && local<1e9 ? Math.min(local,me?.best??Infinity) : me?.best
+  const boardName=format(1)+'–'+format(size)
+  const boardNote=size===10 ? labels[3] : labels[3].includes('1–10') ?
+    labels[3].replace('1–10',boardName) : <bdi dir="ltr">{boardName}</bdi>
   return <div className="community world" aria-busy={busy}>
     <div className="world-head">
-      <span>{labels[3]}</span>
+      <span>{boardNote}</span>
       <button className="tool" data-action="refresh-world" disabled={busy || editing}
         aria-label={labels[18]} onClick={()=>request('list')}><RefreshCw size={17}/></button>
     </div>
